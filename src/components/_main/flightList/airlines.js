@@ -40,7 +40,7 @@ export default function Airlines({ ...props }) {
     <Box>
       <FormControl>
         <Typography variant="subtitle1" color="text.primary" pb={1}>
-          {isLoading ? <Skeleton width={120} /> : 'Airlines'}
+          {isLoading ? <Skeleton width={120} /> : 'Companhias aéreas'}
         </Typography>
 
         <Box>

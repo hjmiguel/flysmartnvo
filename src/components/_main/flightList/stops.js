@@ -64,7 +64,7 @@ export default function Stops(props) {
               width={120}
             />
           ) : (
-            ' Flight stops'
+            'Escalas'
           )}
         </Typography>
         <RadioGroup
@@ -73,10 +73,10 @@ export default function Stops(props) {
           onChange={handleChange}
           value={stop || ''}>
           {[
-            { value: '', label: 'All Stops' },
-            { value: '0', label: 'Direct' },
-            { value: '1', label: '1 Stop' },
-            { value: '2', label: '2 Stops' },
+            { value: '', label: 'Todas as opções' },
+            { value: '0', label: 'Voo directo' },
+            { value: '1', label: '1 escala' },
+            { value: '2', label: '2 escalas' },
           ].map(({ value, label }) => (
             <FormControlLabel
               key={value}

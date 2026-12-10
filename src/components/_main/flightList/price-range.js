@@ -91,7 +91,7 @@ export default function PriceRange(props) {
   return (
     <Box>
       <Typography variant="subtitle1" color="text.primary" pb={3}>
-        {loading ? <Skeleton width={120} variant="text" /> : 'Price Range'}
+      {loading ? <Skeleton width={120} variant="text" /> : 'Intervalo de preço'}
       </Typography>
 
       {loading ? (

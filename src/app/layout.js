@@ -1,7 +1,6 @@
 import * as React from 'react';
 import ThemeRegistry from '@/theme';
 import { Providers } from '@/lib/providers';
-import { Poppins } from 'next/font/google';
 import { GoogleTagManager, GoogleAnalytics } from '@next/third-parties/google';
 import ProgressProvider from '@/providers/progress';
 import 'slick-carousel/slick/slick.css';
@@ -10,23 +9,17 @@ import staticData from 'src/static/data.json';
 // SEO metadata
 export async function generateMetadata() {
   return {
-    title: 'React Flights Booking Software',
-    description:
-      'React Flights offers a flight booking platform designed for flight agencies to enhance their services.',
-    tags: ['React Flights', 'React Travel', 'React', 'Travels', 'Travel'],
+    title: 'FlySmart | Pesquise e compare voos',
+    description: 'Pesquise, compare e seleccione voos para a sua próxima viagem com a FlySmart.',
+    keywords: ['FlySmart', 'voos', 'viagens', 'reservas', 'Angola'],
     icons: { icon: '/favicon.ico' },
     themeColor: '#1A69BC',
   };
 }
 
-const poppins = Poppins({
-  weight: ['300', '400', '500', '600', '700', '800', '900'],
-  subsets: ['latin'],
-});
-
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-US" className={poppins.variable}>
+    <html lang="pt-AO">
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
       </head>
@@ -35,7 +28,7 @@ export default function RootLayout({ children }) {
         <GoogleTagManager gtmId={staticData.systemSettings.gtmId} />
         <GoogleAnalytics gaId={staticData.systemSettings.gaId} />
         <Providers>
-          <ThemeRegistry lang="en" fontFamily={poppins.style.fontFamily}>
+          <ThemeRegistry lang="pt" fontFamily="Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
             <ProgressProvider>
               {/* client-side layout handler */}
               {/* <LayoutClient> */}

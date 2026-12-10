@@ -446,7 +446,7 @@ export default function FlightCard({ ...props }) {
                   color="text.secondary"
                   component="span"
                 >
-                  From
+                  Desde
                 </Typography>
                 {flight[0][0]?.currency} {flight[0][0]?.price}
               </>
@@ -462,7 +462,7 @@ export default function FlightCard({ ...props }) {
               endIcon={<IoIosArrowDown />}
               onClick={() => setOpen((prev) => !prev)}
             >
-              more details
+              Ver detalhes
             </Button>
           )}
           {isLoading ? (
@@ -483,7 +483,7 @@ export default function FlightCard({ ...props }) {
                 router.push('/flights/booking');
               }}
             >
-              Book flight
+              Seleccionar voo
             </Button>
           )}
         </Stack>

@@ -47,8 +47,8 @@ export default function FlightSearchForm({ slug }) {
       trip: slug[2] || 'oneway',
       type: slug[3] || 'economy',
       adults: Number(slug[4]),
-      infants: Number(slug[5]),
-      childrens: Number(slug[6]),
+      childrens: Number(slug[5]),
+      infants: Number(slug[6]),
       departure_date: slug[7],
       currency: currentCurrency || 'USD',
     };
@@ -58,8 +58,8 @@ export default function FlightSearchForm({ slug }) {
     }
   } else {
     payload = {
-      origin: ['London', 'LHR'],
-      destination: ['Dubai', 'DXB'],
+      origin: ['Luanda', 'LAD'],
+      destination: ['Lisbon', 'LIS'],
       trip: 'oneway',
       type: 'economy',
       adults: 1,
@@ -160,12 +160,12 @@ export default function FlightSearchForm({ slug }) {
             <FormControlLabel
               value="oneway"
               control={<Radio />}
-              label="One Way"
+              label="Só ida"
             />
             <FormControlLabel
               value="round"
               control={<Radio />}
-              label="Round Trip"
+              label="Ida e volta"
             />
           </RadioGroup>
         </FormControl>
@@ -183,10 +183,10 @@ export default function FlightSearchForm({ slug }) {
                 },
               }}
             >
-              <MenuItem value="economy">Economy</MenuItem>
-              <MenuItem value="economy-premium">Economy Premium</MenuItem>
-              <MenuItem value="business">Business</MenuItem>
-              <MenuItem value="first">First</MenuItem>
+              <MenuItem value="economy">Económica</MenuItem>
+              <MenuItem value="economy-premium">Económica premium</MenuItem>
+              <MenuItem value="business">Executiva</MenuItem>
+              <MenuItem value="first">Primeira classe</MenuItem>
             </Select>
           </FormControl>
         </Stack>
@@ -283,7 +283,7 @@ export default function FlightSearchForm({ slug }) {
                 onClick={handleSearch}
                 startIcon={<FiSearch />}
               >
-                Search Flights
+                Pesquisar voos
               </Button>
             ) : (
               <Fab

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Box, Stack, alpha, Fab, useMediaQuery } from '@mui/material';
+import { Box, Stack, Fab, useMediaQuery } from '@mui/material';
 import { BsAirplaneEngines } from 'react-icons/bs';
 import HeroCard from 'src/components/cards/hero-card';
 
@@ -21,7 +21,7 @@ export default function HeroSearch({ data }) {
         direction="row"
         gap={1}
         sx={{
-          bgcolor: 'background.paper',
+          bgcolor: 'rgba(255,255,255,.98)',
           position: 'absolute',
           top: 0,
           left: '24px',
@@ -51,30 +51,6 @@ export default function HeroSearch({ data }) {
           </Fab>
         ))}
       </Stack>
-      <Box
-        sx={{
-          position: 'absolute',
-          top: 20,
-          left: 20,
-          zIndex: -1,
-          height: { xs: 120, md: 180 },
-          width: { xs: 120, md: 180 },
-          bgcolor: (theme) => alpha(theme.palette.primary.main, 0.3),
-          borderRadius: '75% 75% 10% 75%',
-        }}
-      />
-      <Box
-        sx={{
-          position: 'absolute',
-          bottom: 20,
-          right: 20,
-          zIndex: -1,
-          height: { xs: 120, md: 180 },
-          width: { xs: 120, md: 180 },
-          bgcolor: (theme) => alpha(theme.palette.secondary.main, 0.3),
-          borderRadius: '10% 75% 75% 75%',
-        }}
-      />
       <HeroCard data={data} />
     </Box>
   );

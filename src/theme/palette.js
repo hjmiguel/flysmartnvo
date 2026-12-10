@@ -29,15 +29,15 @@ const GREY = {
 };
 
 const PRIMARY = {
-  light: "#4592f7",
-  main: "#1C6BD2",
-  dark: "#0f4285",
+  light: "#2D82F6",
+  main: "#0B5ED7",
+  dark: "#073B86",
   contrastText: "#fff",
 };
 const SECONDARY = {
-  light: "#e64557",
-  main: "#ca2437",
-  dark: "#940c1b",
+  light: "#18B7A0",
+  main: "#079982",
+  dark: "#056B5B",
   contrastText: "#fff",
 };
 const INFO = {
@@ -68,7 +68,7 @@ const ERROR = {
 const GRADIENTS = {
   primary: createGradient(PRIMARY.main, SECONDARY.main),
   info: createGradient(INFO.light, INFO.main),
-  background: "radial-gradient( #DBEAFF, #F3DFE0,#DBCFF3,#DBEAFF)",
+  background: "radial-gradient(circle at top left, #EAF3FF 0%, #F7FAFF 42%, #EEF8F6 100%)",
   success: createGradient(SUCCESS.light, SUCCESS.main),
   warning: createGradient(WARNING.light, WARNING.main),
   error: createGradient(ERROR.light, ERROR.main),

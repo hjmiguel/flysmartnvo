@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "prod": "next build && npm start",
-    "lint": "next lint"
+    "lint": "eslint ."
   },
   "dependencies": {
     "@bprogress/next": "^3.2.12",

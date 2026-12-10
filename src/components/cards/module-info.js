@@ -72,7 +72,7 @@ export default function ModuleInfo({
               display: { xs: 'flex', md: 'none' },
             }}
           >
-            Filter
+            Filtros
           </Button>
         </Stack>
 
@@ -87,7 +87,7 @@ export default function ModuleInfo({
             {isLoading ? (
               <Skeleton variant="text" width={120} />
             ) : (
-              parseInt(count) + (isHotel ? ' Hotels found' : ' Flights found')
+              `${parseInt(count)} ${isHotel ? 'alojamentos encontrados' : 'voos encontrados'}`
             )}
           </Typography>
           {!isMobile && <Divider orientation="vertical" flexItem />}

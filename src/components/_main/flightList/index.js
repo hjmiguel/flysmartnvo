@@ -59,8 +59,8 @@ export default function FlightList({ ...props }) {
     type: slug[2],
     class: slug[3],
     adults: slug[4],
-    infants: slug[5],
-    childrens: slug[6],
+    childrens: slug[5],
+    infants: slug[6],
     departure_date: slug[7],
     currency: currentCurrency || 'USD',
   };
@@ -227,7 +227,7 @@ export default function FlightList({ ...props }) {
                       startIcon={<FaSortNumericDown />}
                       onClick={() => setSort('down')}
                     >
-                      Low to high
+                      Menor preço
                     </Button>
                     <Button
                       variant={sort === 'up' ? 'contained' : 'outlined'}
@@ -237,7 +237,7 @@ export default function FlightList({ ...props }) {
                       onClick={() => setSort('up')}
                       startIcon={<FaSortNumericDownAlt />}
                     >
-                      High to low
+                      Maior preço
                     </Button>
                   </>
                 )}
