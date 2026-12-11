@@ -34,10 +34,11 @@ export async function POST(request) {
     const db = await ensureBookingDraftSchema();
     await db.execute(
       `INSERT INTO flight_booking_drafts
-       (id, offer_id, status, currency, total_amount, itinerary, passengers, contact)
-       VALUES (?, ?, 'pending_contact', ?, ?, ?, ?, ?)`,
+       (id, customer_id, offer_id, status, currency, total_amount, itinerary, passengers, contact)
+       VALUES (?, ?, ?, 'pending_contact', ?, ?, ?, ?, ?)`,
       [
         id,
+        session.sub,
         offer.id,
         offer.total_currency,
         offer.total_amount,

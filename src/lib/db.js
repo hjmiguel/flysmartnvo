@@ -14,6 +14,7 @@ export async function ensureBookingDraftSchema() {
   const db = database();
   await db.query(`CREATE TABLE IF NOT EXISTS flight_booking_drafts (
     id CHAR(36) NOT NULL PRIMARY KEY,
+    customer_id CHAR(36) NULL,
     offer_id VARCHAR(64) NOT NULL,
     status VARCHAR(32) NOT NULL DEFAULT 'pending_contact',
     currency CHAR(3) NOT NULL,
@@ -24,8 +25,13 @@ export async function ensureBookingDraftSchema() {
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_flight_booking_drafts_status_created (status, created_at),
+    INDEX idx_flight_booking_drafts_customer_created (customer_id, created_at),
     INDEX idx_flight_booking_drafts_offer_id (offer_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  const [columns] = await db.query("SHOW COLUMNS FROM flight_booking_drafts LIKE 'customer_id'");
+  if (!columns.length) {
+    await db.query('ALTER TABLE flight_booking_drafts ADD COLUMN customer_id CHAR(36) NULL AFTER id, ADD INDEX idx_flight_booking_drafts_customer_created (customer_id, created_at)');
+  }
   return db;
 }
 

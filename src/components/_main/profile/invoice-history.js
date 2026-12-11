@@ -1,69 +1,28 @@
 'use client';
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { Box } from '@mui/material';
-import dynamic from 'next/dynamic';
-import { _bookings  } from 'src/_mock/booking';
 
-const Table = dynamic(() => import('src/components/table/table'));
-const OrderRow = dynamic(() =>
-  import('src/components/table/tableRows/order-row')
-);
+import React from 'react';
+import Link from 'next/link';
+import { Alert, Box, Button, Card, CardContent, CircularProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 
 export default function InvoiceHistory() {
-  const searchParams = useSearchParams();
-  const searchParam = searchParams.get('search');
-  const pageParam = searchParams.get('page');
-  const currentPage = pageParam ? parseInt(pageParam) : 1;
-  const itemsPerPage = 10;
+  const [bookings, setBookings] = React.useState([]);
+  const [error, setError] = React.useState('');
+  const [loading, setLoading] = React.useState(true);
 
-  const [data, setData] = useState({ data: [], count: 0 });
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const allData = _bookings?.data || [];
-      setData({ data: allData, count: allData.length });
-      setIsLoading(false);
-    }, 400);
-    return () => clearTimeout(timer);
+  React.useEffect(() => {
+    fetch('/api/account/bookings')
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        setBookings(result.bookings || []);
+      })
+      .catch((requestError) => setError(requestError.message || 'Não foi possível carregar as reservas.'))
+      .finally(() => setLoading(false));
   }, []);
 
-  const filteredData = searchParam
-    ? data.data.filter((item) =>
-        Object.values(item)
-          .join(' ')
-          .toLowerCase()
-          .includes(searchParam.toLowerCase())
-      )
-    : data.data;
+  if (loading) return <Box py={6} textAlign="center"><CircularProgress /></Box>;
+  if (error) return <Alert severity="error" sx={{ mt: 3 }}>{error}</Alert>;
+  if (!bookings.length) return <Card sx={{ mt: 3 }}><CardContent><Typography variant="h6">Ainda não tem pedidos de reserva.</Typography><Typography color="text.secondary">Quando selecionar um voo e concluir os dados dos viajantes, o pedido aparecerá aqui.</Typography></CardContent></Card>;
 
-  const totalCount = filteredData.length;
-  const totalPages = Math.ceil(totalCount / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedData = filteredData.slice(startIndex, endIndex);
-
-  const TABLE_HEAD = [
-    { id: 'name', label: 'Client Name', alignRight: false },
-    { id: 'id', label: 'Booking ID', alignRight: false },
-    { id: 'pnr', label: 'PNR', alignRight: false },
-    { id: 'payment', label: 'Payment', alignRight: false },
-    { id: 'booking', label: 'Booking', alignRight: false },
-    { id: 'createdAt', label: 'Date', alignRight: false },
-    { id: 'price', label: 'Price', alignRight: false },
-    { id: 'action', label: 'Action', alignRight: true },
-  ];
-
-  return (
-    <Box mt={3}>
-      <Table
-        headData={TABLE_HEAD}
-        data={{ data: paginatedData, count: totalPages, allData: filteredData }}
-        isLoading={isLoading}
-        row={OrderRow}
-        isSearch
-      />
-    </Box>
-  );
+  return <Card sx={{ mt: 3 }}><CardContent><Table><TableHead><TableRow><TableCell>Referência</TableCell><TableCell>Data</TableCell><TableCell>Estado</TableCell><TableCell>Valor</TableCell><TableCell align="right">Detalhe</TableCell></TableRow></TableHead><TableBody>{bookings.map((item) => <TableRow key={item.id}><TableCell>{item.id.slice(0, 8).toUpperCase()}</TableCell><TableCell>{new Date(item.createdAt).toLocaleDateString('pt-PT')}</TableCell><TableCell>{item.status}</TableCell><TableCell>{item.currency} {item.totalAmount}</TableCell><TableCell align="right"><Button component={Link} href={`/invoice/${item.id}`} size="small">Ver pedido</Button></TableCell></TableRow>)}</TableBody></Table></CardContent></Card>;
 }

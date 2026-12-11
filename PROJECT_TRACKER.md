@@ -17,7 +17,8 @@ Transformar `flysmarnvo.demo.ao` num portal funcional de voos, integrado directa
 | UI FlySmart | Concluída nesta fase | Homepage, destinos, resultados e resumo de reserva actualizados. |
 | Duffel no FlySmart | Operacional | Sugestões, pesquisa e revalidação são server-side. |
 | Pesquisa real FlySmart | Operacional | Dados reais Duffel, 10 resultados por página. |
-| Reservas e revalidação | Em implementação | Oferta é revalidada; pedido pendente é guardado em MySQL. |
+| Reservas e revalidação | Em implementação | Oferta é revalidada; pedido pendente é guardado em MySQL e associado ao cliente autenticado. |
+| Perfil e histórico do cliente | Em implementação | Perfil, histórico e detalhe de pedidos usam APIs autenticadas/MySQL; restantes dados de viagem continuam a ser solicitados no checkout. |
 | Pagamentos reais | Bloqueado intencionalmente | Apenas sandbox após aprovação. |
 | WhatsApp/CRM | Planeado | Depois da reserva sandbox. |
 
@@ -46,7 +47,8 @@ Transformar `flysmarnvo.demo.ao` num portal funcional de voos, integrado directa
 
 ### Fase 4 — Conta, CRM e WhatsApp
 
-- [ ] Área de cliente com pesquisas e reservas.
+- [x] Perfil de cliente e histórico/detalhe dos seus próprios pedidos de reserva.
+- [ ] Área de cliente com pesquisas guardadas, documentos e preferências.
 - [ ] Criar CRM operacional FlySmart para lead, reserva e pagamento.
 - [ ] Automatizar follow-up Kiesse/WhatsApp com consentimento.
 
