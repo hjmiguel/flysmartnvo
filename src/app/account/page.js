@@ -177,7 +177,7 @@ export default async function AccountPage({ searchParams }) {
                 <div className={styles.tripActions}>
                   <span className={styles.status}>{state.label}</span>
                   <strong>{Number.isFinite(price) ? price.toLocaleString('pt-PT', { style: 'currency', currency: booking.currency }) : booking.currency}</strong>
-                  <Link href={`/invoice/${booking.id}`}>Ver pedido</Link>
+                  <Link href={`/booking/${booking.id}?tab=${tab.key}`}>Ver pedido</Link>
                 </div>
               </article>
             );

@@ -31,18 +31,27 @@ export async function GET(request, { params }) {
         entity: fee.entity,
       };
     }
-    let payment = null;
-    if (row.status === 'awaiting_sandbox_payment') {
+    const finalStatus = ['ticketing_pending', 'ticketing_review', 'ticket_issued'].includes(row.status);
+    let reference;
+    if (row.status.startsWith('sandbox_') || row.status === 'awaiting_sandbox_payment' || finalStatus) {
       await ensureSandboxPaymentSchema(db);
-      const [[reference]] = await db.execute('SELECT entity, reference_id, amount, expires_at FROM flight_sandbox_payments WHERE booking_id = ?', [row.id]);
-      if (reference) payment = { entity: reference.entity, reference: String(reference.reference_id).padStart(9, '0'), amount: reference.amount, expiresAt: reference.expires_at.toISOString() };
+      [[reference]] = await db.execute('SELECT entity, reference_id, amount, expires_at, payment_event_id FROM flight_sandbox_payments WHERE booking_id = ?', [row.id]);
     }
+    const payment = row.status === 'awaiting_sandbox_payment' && reference?.reference_id ? {
+      entity: reference.entity,
+      reference: String(reference.reference_id).padStart(9, '0'),
+      amount: reference.amount,
+      expiresAt: reference.expires_at.toISOString(),
+    } : null;
+    const paymentMethod = row.status.startsWith('financing_') || (finalStatus && !reference) ? 'financing'
+      : reference || row.status.startsWith('sandbox_') || row.status === 'awaiting_sandbox_payment' ? 'multicaixa' : null;
+    const paymentConfirmed = row.status === 'sandbox_payment_confirmed' || (finalStatus && Boolean(reference?.payment_event_id));
     return NextResponse.json({ booking: {
       id: row.id, offerId: row.offer_id, status: row.status, currency: row.currency, totalAmount: row.total_amount,
       itinerary: typeof row.itinerary === 'string' ? JSON.parse(row.itinerary) : row.itinerary,
       passengers: typeof row.passengers === 'string' ? JSON.parse(row.passengers) : row.passengers,
       contact: typeof row.contact === 'string' ? JSON.parse(row.contact) : row.contact,
-      createdAt: row.created_at, updatedAt: row.updated_at, payment,
+      createdAt: row.created_at, updatedAt: row.updated_at, payment, paymentMethod, paymentConfirmed,
       canExtend, extension,
       holdExpiresAt: hold?.expires_at,
       priceExpiresAt: hold?.price_expires_at,
@@ -50,6 +59,7 @@ export async function GET(request, { params }) {
       tickets: row.status === 'ticket_issued' ? (typeof hold?.documents === 'string' ? JSON.parse(hold.documents) : hold?.documents) : null,
     } });
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Não foi possível obter o pedido de reserva.' }, { status: 500 });
+    console.error('account-booking-detail', error?.name ?? 'Error');
+    return NextResponse.json({ error: 'Não foi possível obter o pedido de reserva.' }, { status: 500 });
   }
 }

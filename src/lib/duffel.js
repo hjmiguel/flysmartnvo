@@ -108,6 +108,13 @@ export function toFlightCard(offer) {
         departure_code: segment.origin?.iata_code || '',
         arrival_code: segment.destination?.iata_code || '',
         departure_airport: segment.origin?.name || '',
+        departure_terminal: segment.origin_terminal || null,
+        arrival_terminal: segment.destination_terminal || null,
+        operating_airline: segment.operating_carrier?.name || null,
+        stops: (segment.stops || []).map(({ airport }) => ({
+          code: airport?.iata_code,
+          name: airport?.name,
+        })),
         arrival_airport: segment.destination?.name || '',
         arrivalAirportName: segment.destination?.name || '',
         total_duration: slice.duration || segment.duration || 'PT0H0M',
