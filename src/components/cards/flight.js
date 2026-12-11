@@ -473,9 +473,16 @@ export default function FlightCard({ ...props }) {
               color="primary"
               endIcon={<MdOutlineAirplaneTicket />}
               onClick={() => {
+                const selectedFlight = {
+                  ...flight[0][0],
+                  itinerary: flight,
+                  offerId: flight[0][0]?.offerId,
+                  currency: flight[0][0]?.currency,
+                  price: flight[0][0]?.price,
+                };
                 dispatch(
                   flightSlice.actions.addBooking({
-                    ...flight[0][0],
+                    ...selectedFlight,
                     travelers: generateTravelers(payload),
                     backUrl: pathname,
                   })
