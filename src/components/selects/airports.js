@@ -19,62 +19,38 @@ export function CitySelect({
   departureAirport,
   setArrivalAirport,
   arrivalAirport,
-  data,
 }) {
   const [options, setOptions] = React.useState([]);
   const [inputValue, setInputValue] = React.useState('');
   const [loading, setLoading] = React.useState(false);
 
-  // Memoize filtered data
-  const filtered = React.useMemo(
-    () =>
-      data.length
-        ? data.filter((airport) =>
-            isDeparture
-              ? airport.type === 'origin'
-              : airport.type === 'destination'
-          )
-        : [],
-    [data, isDeparture]
-  );
-
-  const handleFocus = () => {
-    if (inputValue.length === 0) {
-      setOptions(filtered);
-    }
-  };
-
-  // Update options only if filtered changes
   React.useEffect(() => {
-    if (JSON.stringify(options) !== JSON.stringify(filtered)) {
-      setOptions(filtered);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered]);
-
-  // Debounced API call
-  React.useEffect(() => {
-    let active = true;
-
-    if (inputValue.length < 3) {
-      setOptions(inputValue.length === 0 ? filtered : []);
+    const controller = new AbortController();
+    const query = inputValue.trim();
+    if (query.length < 2) {
+      setOptions([]);
+      setLoading(false);
       return;
     }
-
-    (async () => {
+    const timeout = window.setTimeout(async () => {
       setLoading(true);
-      // const response = await api.searchAirports(inputValue);
-      setTimeout(() => {}, 500);
-      if (active) {
-        setOptions([]);
+      try {
+        const response = await fetch(`/api/flights/airports?query=${encodeURIComponent(query)}`, {
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        setOptions(response.ok ? result.data || [] : []);
+      } catch (error) {
+        if (error.name !== 'AbortError') setOptions([]);
+      } finally {
         setLoading(false);
       }
-    })();
+    }, 300);
 
     return () => {
-      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inputValue]);
 
   return (
@@ -92,10 +68,9 @@ export function CitySelect({
       }
       value={isDeparture ? departureAirport : arrivalAirport || null}
       getOptionLabel={(option) => `${option.city} - ${option.code}`}
-      loadingText="Loading flights..."
-      noOptionsText="No flight found!"
+      loadingText="A procurar aeroportos…"
+      noOptionsText={inputValue.length < 2 ? 'Escreva pelo menos 2 caracteres' : 'Nenhum aeroporto encontrado'}
       popupIcon={<FaAngleDown fontSize={16} />}
-      onFocus={handleFocus}
       renderOption={(props, option) => (
         <Box
           {...props}
@@ -114,7 +89,7 @@ export function CitySelect({
               }}
               noWrap
             >
-              {option.city.toLowerCase()} Airport - {option.code}
+              {option.city} - {option.code}
             </Typography>
             <Typography
               variant="body1"
@@ -125,7 +100,7 @@ export function CitySelect({
               }}
               noWrap
             >
-              {option.city.toLowerCase()} - {option.airport.toLowerCase()}
+              {option.airport} {option.country ? `• ${option.country}` : ''}
             </Typography>
           </Stack>
         </Box>

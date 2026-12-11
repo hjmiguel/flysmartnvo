@@ -21,7 +21,6 @@ import DatePicker from 'src/components/selects/date';
 import { FiSearch } from 'react-icons/fi';
 import dayjs from 'dayjs';
 import { useRouter } from '@bprogress/next';
-import { _airportSuggestions } from '@/_mock/airports';
 import { capitalize } from 'lodash';
 import { useSelector, currency } from '@/redux';
 import shape from '@/theme/shape';
@@ -36,7 +35,6 @@ function formatDate(date) {
 export default function FlightSearchForm({ slug }) {
   const isHome = !slug;
   const currentCurrency = useSelector(currency);
-  const [airportData, setAirportData] = React.useState([]);
 
   let payload = null;
 
@@ -129,12 +127,6 @@ export default function FlightSearchForm({ slug }) {
     );
   };
 
-  React.useEffect(() => {
-    setTimeout(() => {
-      setAirportData(_airportSuggestions);
-    }, 1000);
-  }, []);
-
   return (
     <div>
       <Stack
@@ -204,7 +196,7 @@ export default function FlightSearchForm({ slug }) {
             }
           >
             <AirportsSelect
-              data={airportData}
+              data={[]}
               setDepartureAirport={setDepartureAirport}
               setArrivalAirport={setArrivalAirport}
               departureAirport={departureAirport}

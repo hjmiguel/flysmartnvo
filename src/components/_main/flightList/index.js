@@ -26,7 +26,6 @@ import Filters from '@/components/_main/flightList/filters';
 import FlightLongCardSkeleton from 'src/components/skeletons/flights/flight-long-card';
 import FlightSearchLongSkeleton from 'src/components/skeletons/flights/flight-search-long';
 // import ExpiryCountDown from "@/components/expiryCountdown";
-import { _flights } from '@/_mock/flights';
 import ModuleInfo from '@/components/cards/module-info';
 
 // Dynamically importing FlightSearch component with a loading skeleton
@@ -73,6 +72,7 @@ export default function FlightList({ ...props }) {
   const [sort, setSort] = React.useState('down');
   const [isLoading, setLoading] = React.useState(true);
   const [data, setData] = React.useState([]);
+  const [searchError, setSearchError] = React.useState('');
 
   // const data = response?.data || [];
 
@@ -159,13 +159,35 @@ export default function FlightList({ ...props }) {
     : Array.from(new Array(3));
 
   React.useEffect(() => {
-    setTimeout(() => {
-      setData(_flights(payload));
-      setLoading(false);
-      setRepeat((prev) => prev + 1);
-    }, 1000);
+    const controller = new AbortController();
+    const loadOffers = async () => {
+      setLoading(true);
+      setSearchError('');
+      try {
+        const response = await fetch('/api/flights/offers', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Não foi possível pesquisar voos.');
+        setData(result.offers || []);
+        setRepeat((prev) => prev + 1);
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setData([]);
+          setSearchError(error.message || 'Não foi possível pesquisar voos.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    };
+    loadOffers();
+    return () => controller.abort();
+    // The route is encoded in `slug`; it only changes when a new search is made.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [slug]);
 
   return (
     <Container maxWidth="xl">
@@ -242,6 +264,16 @@ export default function FlightList({ ...props }) {
                   </>
                 )}
               </Stack>
+              {searchError ? (
+                <Box role="alert" sx={{ p: 2, border: '1px solid', borderColor: 'error.light', borderRadius: 1, color: 'error.main' }}>
+                  {searchError}
+                </Box>
+              ) : null}
+              {!isLoading && !searchError && !flights.length ? (
+                <Box sx={{ p: 3, textAlign: 'center', border: '1px solid', borderColor: 'divider', borderRadius: 1 }}>
+                  Não encontrámos voos para esta pesquisa. Tente outras datas ou aeroportos.
+                </Box>
+              ) : null}
               {paginatedData?.map((flight, index) => (
                 <FlightCard
                   isRound={slug[2] === 'round'}
