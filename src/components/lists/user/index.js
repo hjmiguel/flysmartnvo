@@ -97,13 +97,13 @@ export default function UserList({ ...props }) {
       <MenuItem
         onClick={() => {
           setOpen(false);
-          router.push('/invoice');
+          router.push('/account?tab=upcoming');
         }}
       >
         <ListItemIcon className="menu-icon">
           <LiaFileInvoiceSolid />
         </ListItemIcon>
-        Bookings
+        Minhas viagens
       </MenuItem>
       <MenuItem
         onClick={() => {
