@@ -50,3 +50,15 @@ export async function ensureUserSchema() {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   return db;
 }
+
+export async function ensureSandboxPaymentSchema(db = database()) {
+  await db.query(`CREATE TABLE IF NOT EXISTS flight_sandbox_payments (
+    booking_id CHAR(36) NOT NULL PRIMARY KEY,
+    entity CHAR(5) NOT NULL,
+    reference_id INT UNSIGNED NULL UNIQUE,
+    amount DECIMAL(10,2) NOT NULL,
+    expires_at DATETIME(3) NOT NULL,
+    payment_event_id VARCHAR(32) NULL UNIQUE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+  return db;
+}
