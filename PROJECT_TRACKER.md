@@ -7,17 +7,17 @@ Transformar `flysmarnvo.demo.ao` num portal funcional de voos, integrado directa
 ## Arquitectura aprovada
 
 - **FlySmart (Next.js):** experiência pública, API server-side Duffel, pesquisa, resultados, detalhe, conta e checkout.
-- **Persistência:** MySQL/Prisma para utilizadores, pesquisas, reservas e operação.
+- **Persistência:** MySQL para pedidos de reserva; autenticação e área de cliente na fase seguinte.
 - **Integração:** o browser fala apenas com `/api/flights/*`; as rotas do servidor falam com Duffel. Nenhuma chave chega ao browser.
 
 ## Estado actual
 
 | Área | Estado | Nota |
 | --- | --- | --- |
-| UI FlySmart | Em progresso | Homepage e lista visual actualizadas; dados ainda mock. |
-| Duffel no FlySmart | Em implementação | Rotas seguras de sugestões e ofertas em construção. |
-| Pesquisa real FlySmart | Em implementação | Directa, através de API server-side. |
-| Reservas e revalidação | Por iniciar | Não activar emissão nesta fase. |
+| UI FlySmart | Concluída nesta fase | Homepage, destinos, resultados e resumo de reserva actualizados. |
+| Duffel no FlySmart | Operacional | Sugestões, pesquisa e revalidação são server-side. |
+| Pesquisa real FlySmart | Operacional | Dados reais Duffel, 10 resultados por página. |
+| Reservas e revalidação | Em implementação | Oferta é revalidada; pedido pendente é guardado em MySQL. |
 | Pagamentos reais | Bloqueado intencionalmente | Apenas sandbox após aprovação. |
 | WhatsApp/CRM | Planeado | Depois da reserva sandbox. |
 
@@ -25,22 +25,22 @@ Transformar `flysmarnvo.demo.ao` num portal funcional de voos, integrado directa
 
 ### Fase 1 — Integração segura e pesquisa real
 
-- [ ] Criar rotas API Next.js protegidas para sugestões e pesquisa Duffel.
-- [ ] Aplicar validação de entrada, limites e tratamento de erros.
-- [ ] Ligar autocomplete e pesquisa FlySmart à API real.
-- [ ] Remover dependência dos mocks no fluxo público de pesquisa.
+- [x] Criar rotas API Next.js protegidas para sugestões e pesquisa Duffel.
+- [x] Aplicar validação de entrada e tratamento de erros.
+- [x] Ligar autocomplete e pesquisa FlySmart à API real.
+- [x] Remover dependência dos mocks no fluxo público de pesquisa.
 
 ### Fase 2 — Resultados e detalhe
 
-- [ ] Normalizar ofertas para o modelo de cartões FlySmart.
-- [ ] Manter 10 ofertas por página, filtros e ordenação.
-- [ ] Mostrar bagagem, regras e validade da oferta.
-- [ ] Revalidar oferta antes de criar pedido de reserva.
+- [x] Normalizar ofertas para o modelo de cartões FlySmart.
+- [x] Manter 10 ofertas por página, filtros e ordenação.
+- [x] Mostrar bagagem e condições disponíveis da oferta.
+- [x] Revalidar oferta antes de criar pedido de reserva.
 
 ### Fase 3 — Reserva e pagamento sandbox
 
-- [ ] Formulário de viajantes e contacto validado.
-- [ ] Criar pedido FlySmart sem emitir bilhete.
+- [x] Formulário de viajantes e contacto validado.
+- [x] Criar pedido FlySmart sem emitir bilhete.
 - [ ] Ligar checkout sandbox e webhooks.
 - [ ] Enviar confirmação e criar lead operacional.
 
