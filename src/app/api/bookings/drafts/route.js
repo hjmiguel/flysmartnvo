@@ -46,7 +46,7 @@ export async function POST(request) {
     const id = method ? body.requestId : randomUUID();
     const findDraft = async () => (await db.execute('SELECT customer_id, offer_id, status FROM flight_booking_drafts WHERE id = ?', [id]))[0][0];
     const existing = method ? await findDraft() : null;
-    const respond = (draft) => {
+    const respond = async (draft) => {
       if (draft?.customer_id === session.sub && draft.offer_id === offerId && ['hold_preparing', 'hold_review'].includes(draft.status)) {
         return NextResponse.json({ id, status: draft.status }, { status: 202 });
       }
@@ -54,7 +54,14 @@ export async function POST(request) {
         (method === FINANCING ? draft.status !== 'financing_pending' : !/^(sandbox_|awaiting_sandbox_)/.test(draft.status))) {
         return NextResponse.json({ error: 'O pedido já existe com outros dados.' }, { status: 409 });
       }
-      return config ? prepareReference(db, id, config) : NextResponse.json({ id, status: draft.status }, { status: 201 });
+      if (!config) return NextResponse.json({ id, status: draft.status }, { status: 201 });
+      try {
+        return await prepareReference(db, id, config);
+      } catch (error) {
+        if (draft.status !== 'sandbox_reference_pending') throw error;
+        console.error('flight-sandbox-reference', error?.name ?? 'unknown');
+        return NextResponse.json({ id, status: draft.status }, { status: 202 });
+      }
     };
     if (existing) return await respond(existing);
 
@@ -112,8 +119,9 @@ export async function POST(request) {
         const order = await holdFlight(offer, passengers, contact, id);
         await db.execute('INSERT INTO flight_orders (booking_id, duffel_id, booking_reference) VALUES (?, ?, ?)', [id, order.id, order.booking_reference ?? null]);
         const { expiresAt: heldUntil, priceExpiresAt, extensionUntil } = holdDeadlines(order);
-        if (config && (!priceExpiresAt || priceExpiresAt.getTime() - Date.now() < 120_000)) {
-          throw new Error('hold_price_not_guaranteed');
+        const referenceDeadline = priceExpiresAt ?? heldUntil;
+        if (config && referenceDeadline.getTime() - Date.now() < 120_000) {
+          throw new Error('hold_deadline_too_short');
         }
         if (order.total_currency !== offer.total_currency || Number(order.total_amount) !== Number(offer.total_amount)) {
           throw new Error('hold_price_changed');
@@ -122,7 +130,7 @@ export async function POST(request) {
         try {
           await update.beginTransaction();
           await update.execute('UPDATE flight_orders SET expires_at = ?, price_expires_at = ?, extension_until = ? WHERE booking_id = ?', [heldUntil, priceExpiresAt, extensionUntil, id]);
-          if (config) await update.execute('INSERT INTO flight_sandbox_payments (booking_id, entity, amount, expires_at) VALUES (?, ?, ?, ?)', [id, config.entity, amount, priceExpiresAt ?? heldUntil]);
+          if (config) await update.execute('INSERT INTO flight_sandbox_payments (booking_id, entity, amount, expires_at) VALUES (?, ?, ?, ?)', [id, config.entity, amount, referenceDeadline]);
           await update.execute('UPDATE flight_booking_drafts SET status = ? WHERE id = ?', [nextStatus, id]);
           await update.commit();
         } catch (error) {

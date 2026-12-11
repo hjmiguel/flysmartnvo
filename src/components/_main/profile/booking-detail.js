@@ -145,6 +145,9 @@ function Ticket({ booking }) {
       </Fact>}
     </Box>
     {!tickets.length && <Typography>O número do bilhete ainda não está disponível.</Typography>}
+    {tickets.length > 0 && (
+      <Box><Button href={`/api/account/bookings/${booking.id}/ticket`} download variant="contained">Descarregar bilhete</Button></Box>
+    )}
   </Stack>;
 }
 
