@@ -57,7 +57,7 @@ export default function FlightSearchForm({ slug }) {
     payload = {
       origin: ['Luanda', 'LAD'],
       destination: ['Lisbon', 'LIS'],
-      trip: 'oneway',
+      trip: 'round',
       type: 'economy',
       adults: 1,
       infants: 0,
@@ -134,16 +134,16 @@ export default function FlightSearchForm({ slug }) {
             value={tripType}
           >
             <FormControlLabel
-              value="oneway"
-              control={<Radio sx={{ display: 'none' }} />}
-              label="Só ida"
-              sx={{ m: 0, '& .MuiFormControlLabel-label': { px: 2, py: 1, borderRadius: 2, fontWeight: 700, color: tripType === 'oneway' ? 'common.white' : 'text.secondary', bgcolor: tripType === 'oneway' ? 'primary.main' : 'transparent' } }}
-            />
-            <FormControlLabel
               value="round"
               control={<Radio sx={{ display: 'none' }} />}
               label="Ida e volta"
               sx={{ m: 0, '& .MuiFormControlLabel-label': { px: 2, py: 1, borderRadius: 2, fontWeight: 700, color: tripType === 'round' ? 'common.white' : 'text.secondary', bgcolor: tripType === 'round' ? 'primary.main' : 'transparent' } }}
+            />
+            <FormControlLabel
+              value="oneway"
+              control={<Radio sx={{ display: 'none' }} />}
+              label="Só ida"
+              sx={{ m: 0, '& .MuiFormControlLabel-label': { px: 2, py: 1, borderRadius: 2, fontWeight: 700, color: tripType === 'oneway' ? 'common.white' : 'text.secondary', bgcolor: tripType === 'oneway' ? 'primary.main' : 'transparent' } }}
             />
           </RadioGroup>
         </FormControl>
