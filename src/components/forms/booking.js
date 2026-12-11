@@ -32,17 +32,34 @@ import { _countries } from '@/_mock/countries';
 
 // Custom Phone Input Component
 import PhoneInput from 'src/components/phone-input';
-import { capitalize } from 'lodash';
 import DatePicker from 'src/components/selects/date';
 import dayjs from 'dayjs';
-import { flightPaymentMethods } from '@/lib/flight-payment-methods';
+import { flightPaymentMethods, FINANCING } from '@/lib/flight-payment-methods';
 
 const LabelStyle = styled(Typography)(({ theme }) => ({
   color: theme.palette.text.secondary,
 }));
 
 export default function CategoryForm({ ...props }) {
-  const { formik, isLoading, submitDisabled } = props;
+  const { formik, isLoading, submitDisabled, sandboxAmount, holdAvailable } = props;
+  const [step, setStep] = React.useState(0);
+  const [stepError, setStepError] = React.useState('');
+  const stepLabels = ['Contacto', 'Viajantes', 'Revisão e pagamento'];
+
+  const advance = async () => {
+    const problems = await formik.validateForm();
+    const fields = step === 0 ? ['firstName', 'lastName', 'email', 'phone'] : ['travelers'];
+    if (fields.some((field) => problems[field])) {
+      const checked = step === 0 ? Object.fromEntries(fields.map((field) => [field, true])) : {
+        travelers: formik.values.travelers.map(() => ({ name: { firstName: true, lastName: true }, dateOfBirth: true, gender: true })),
+      };
+      await formik.setTouched({ ...formik.touched, ...checked }, false);
+      setStepError('Verifique os campos obrigatórios antes de continuar.');
+      return;
+    }
+    setStepError('');
+    setStep(step + 1);
+  };
 
   const categoryLoading = false;
 
@@ -50,8 +67,9 @@ export default function CategoryForm({ ...props }) {
   return (
     <Box position="relative">
       <Stack gap={3}>
-        <Card>
-          <CardHeader title="Contact Information" />
+        <Typography variant="body2" color="text.secondary" aria-live="polite">Passo {step + 1} de {stepLabels.length} · {stepLabels[step]}</Typography>
+        <Card hidden={step !== 0}>
+          <CardHeader title="Contacto" />
           <CardContent>
             <Grid container spacing={2}>
               <Grid
@@ -68,7 +86,7 @@ export default function CategoryForm({ ...props }) {
                     variant="overline"
                     htmlFor="first-name"
                   >
-                    First Name
+                    Primeiro nome
                   </LabelStyle>
                 )}
                 {categoryLoading ? (
@@ -97,7 +115,7 @@ export default function CategoryForm({ ...props }) {
                     variant="overline"
                     htmlFor="last-name"
                   >
-                    Last Name
+                    Apelido
                   </LabelStyle>
                 )}
                 {categoryLoading ? (
@@ -156,7 +174,7 @@ export default function CategoryForm({ ...props }) {
                     variant="overline"
                     htmlFor="phone"
                   >
-                    Phone
+                    Telefone
                   </LabelStyle>
                 )}
                 {categoryLoading ? (
@@ -172,8 +190,8 @@ export default function CategoryForm({ ...props }) {
             </Grid>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader title="Traveler Information" />
+        <Card hidden={step !== 1}>
+          <CardHeader title="Viajantes" />
           <CardContent>
             <Box>
               {values.travelers.map((traveler, index) => (
@@ -184,7 +202,7 @@ export default function CategoryForm({ ...props }) {
                     fontWeight={600}
                     sx={{ pb: 2 }}
                   >
-                    {capitalize(traveler.type)} {traveler.count}
+                    {{ adult: 'Adulto', children: 'Criança', infant: 'Bebé' }[traveler.type] || 'Viajante'} {traveler.count}
                   </Typography>
                   <Grid container spacing={2}>
                     <Grid
@@ -199,7 +217,7 @@ export default function CategoryForm({ ...props }) {
                         variant="overline"
                         htmlFor="first-name"
                       >
-                        First Name
+                        Primeiro nome
                       </LabelStyle>
                       <TextField
                         if="first-name"
@@ -226,7 +244,7 @@ export default function CategoryForm({ ...props }) {
                         variant="overline"
                         htmlFor="last-name"
                       >
-                        Last Name
+                        Apelido
                       </LabelStyle>
                       <TextField
                         id={'last-name'}
@@ -251,19 +269,18 @@ export default function CategoryForm({ ...props }) {
                       <LabelStyle
                         component={'label'}
                         variant="overline"
-                        htmlFor="dob"
+                        htmlFor={`dob-${index}`}
                       >
-                        Date of Birth
+                        Data de nascimento
                       </LabelStyle>
 
-                      <DatePicker
-                        setStartDate={(val) => {
-                          setFieldValue(
-                            `travelers[${index}].dateOfBirth`,
-                            val.toDate()
-                          );
-                        }}
-                        startDate={dayjs(values.travelers[index].dateOfBirth)}
+                      <TextField
+                        id={`dob-${index}`}
+                        type="date"
+                        fullWidth
+                        {...getFieldProps(`travelers[${index}].dateOfBirth`)}
+                        error={Boolean(touched.travelers?.[index]?.dateOfBirth && errors.travelers?.[index]?.dateOfBirth)}
+                        helperText={touched.travelers?.[index]?.dateOfBirth && errors.travelers?.[index]?.dateOfBirth}
                       />
                     </Grid>
                     <Grid
@@ -277,7 +294,7 @@ export default function CategoryForm({ ...props }) {
                         variant="overline"
                         htmlFor="gender"
                       >
-                        Gender
+                        Género
                       </LabelStyle>
                       <TextField
                         id="gender"
@@ -293,8 +310,8 @@ export default function CategoryForm({ ...props }) {
                           errors.travelers?.[index]?.gender
                         }
                       >
-                        <MenuItem value="MALE">Male</MenuItem>
-                        <MenuItem value="FEMAIL">Female</MenuItem>
+                        <MenuItem value="MALE">Masculino</MenuItem>
+                        <MenuItem value="FEMAIL">Feminino</MenuItem>
                       </TextField>
                     </Grid>
                     {traveler.documents.map((document, docIndex) => (
@@ -493,9 +510,18 @@ export default function CategoryForm({ ...props }) {
             </Box>
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader title="Método de pagamento" />
+        <Card hidden={step !== 2}>
+          <CardHeader title="Revisão e pagamento" />
           <CardContent>
+            <Stack spacing={1} mb={2}>
+              <Typography>{values.firstName} {values.lastName} · {values.email} · {values.phone}</Typography>
+              <Button type="button" onClick={() => setStep(0)} sx={{ alignSelf: 'start' }}>Editar contacto</Button>
+              {values.travelers.map((traveller) => <Typography key={traveller.id}>{traveller.name.firstName} {traveller.name.lastName}</Typography>)}
+              <Button type="button" onClick={() => setStep(1)} sx={{ alignSelf: 'start' }}>Editar viajantes</Button>
+            </Stack>
+            <Typography mb={2}>{holdAvailable
+              ? 'Prazo de pré-reserva até 2 horas, sujeito à confirmação da companhia. A validade do preço será indicada no pedido.'
+              : 'Esta oferta não permite pré-reserva. Volte aos resultados para escolher outro voo.'}</Typography>
             <RadioGroup
               aria-label="Método de pagamento"
               name="paymentMethod"
@@ -506,10 +532,10 @@ export default function CategoryForm({ ...props }) {
                 <FormControlLabel
                   key={key}
                   value={key}
-                  control={<Radio />}
+                  control={<Radio disabled={key !== FINANCING && !sandboxAmount} />}
                   label={<Box sx={{ my: 1 }}>
                     <Typography fontWeight={600}>{label}</Typography>
-                    <Typography variant="body2" color="text.secondary">{description}</Typography>
+                    <Typography variant="body2" color="text.secondary">{description}{key !== FINANCING && sandboxAmount ? ' · ' + Number(sandboxAmount).toLocaleString('pt-PT', { style: 'currency', currency: 'AOA' }) : ''}</Typography>
                   </Box>}
                 />
               ))}
@@ -519,17 +545,25 @@ export default function CategoryForm({ ...props }) {
               label={<span>Li e aceito os <a href="/terms-conditions" target="_blank" rel="noreferrer">termos e condições</a>.</span>}
             />
             {touched.acceptTerms && errors.acceptTerms ? <FormHelperText error>{errors.acceptTerms}</FormHelperText> : null}
+            <Typography variant="body2" color="text.secondary" mt={1}>{values.paymentMethod === FINANCING
+              ? 'Ao continuar, envia um pedido para análise de financiamento.'
+              : 'Ao continuar, recebe os dados para pagar por referência.'}</Typography>
           </CardContent>
         </Card>
+        {stepError ? <FormHelperText error role="alert">{stepError}</FormHelperText> : null}
+        <Stack direction="row" gap={1}>
+        {step > 0 ? <Button type="button" onClick={() => { setStepError(''); setStep(step - 1); }}>Anterior</Button> : null}
+        {step < 2 ? <Button type="button" variant="contained" onClick={advance}>Continuar</Button> : (
         <Button
           type="submit"
           size="large"
           variant="contained"
           loading={isLoading}
-          disabled={submitDisabled || !values.acceptTerms}
+          disabled={submitDisabled || holdAvailable !== true}
         >
           Processar pagamento
-        </Button>
+        </Button>)}
+        </Stack>
       </Stack>
     </Box>
   );

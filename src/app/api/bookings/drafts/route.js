@@ -2,38 +2,18 @@ import { randomUUID } from 'crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { sessionFromToken, SESSION_COOKIE } from '@/lib/auth';
-import { ensureBookingDraftSchema, ensureSandboxPaymentSchema } from '@/lib/db';
+import { ensureBookingDraftSchema, ensureFlightOrderSchema, ensureSandboxPaymentSchema } from '@/lib/db';
 import { DuffelError, duffelRequest, toFlightCard } from '@/lib/duffel';
+import { holdDeadlines, holdFlight, testOrdersEnabled } from '@/lib/flight-orders';
 import { FINANCING, MULTICAIXA } from '@/lib/flight-payment-methods';
-import { allocateReference, amountInKwanza, registerReference, sandboxConfig } from '@/lib/proxypay-sandbox';
+import { amountInKwanza, sandboxConfig } from '@/lib/proxypay-sandbox';
+
+import { prepareReference } from '@/lib/flight-references';
 
 export const runtime = 'nodejs';
 
 function invalid(message) {
   return NextResponse.json({ error: message }, { status: 400 });
-}
-
-async function prepareReference(db, id, config) {
-  const [[payment]] = await db.execute('SELECT * FROM flight_sandbox_payments WHERE booking_id = ?', [id]);
-  if (!payment || payment.entity !== config.entity || payment.expires_at <= new Date()) {
-    return NextResponse.json({ error: 'O prazo da referência terminou. Faça uma nova pesquisa.' }, { status: 409 });
-  }
-
-  if (!payment.reference_id) {
-    const reference = await allocateReference(config.key);
-    await db.execute('UPDATE flight_sandbox_payments SET reference_id = ? WHERE booking_id = ? AND reference_id IS NULL', [reference, id]);
-  }
-  const [[current]] = await db.execute(`SELECT p.*, b.status FROM flight_sandbox_payments p
-    JOIN flight_booking_drafts b ON b.id = p.booking_id WHERE p.booking_id = ?`, [id]);
-  if (current.status === 'sandbox_reference_pending') {
-    await registerReference(config.key, { reference: current.reference_id, amount: current.amount, expiresAt: current.expires_at, bookingId: id });
-    await db.execute("UPDATE flight_booking_drafts SET status = 'awaiting_sandbox_payment' WHERE id = ? AND status = 'sandbox_reference_pending'", [id]);
-  }
-  const [[booking]] = await db.execute('SELECT status FROM flight_booking_drafts WHERE id = ?', [id]);
-  return NextResponse.json({ id, status: booking.status, payment: {
-    entity: current.entity, reference: String(current.reference_id).padStart(9, '0'),
-    amount: current.amount, expiresAt: current.expires_at.toISOString(),
-  } }, { status: 201 });
 }
 
 export async function POST(request) {
@@ -61,10 +41,15 @@ export async function POST(request) {
     const config = method === MULTICAIXA ? sandboxConfig() : null;
     if (method === MULTICAIXA && !config) return NextResponse.json({ error: 'Multicaixa Sandbox indisponível.' }, { status: 503 });
     if (config) await ensureSandboxPaymentSchema(db);
+    const hold = Boolean(method && testOrdersEnabled());
+    if (hold) await ensureFlightOrderSchema(db);
     const id = method ? body.requestId : randomUUID();
     const findDraft = async () => (await db.execute('SELECT customer_id, offer_id, status FROM flight_booking_drafts WHERE id = ?', [id]))[0][0];
     const existing = method ? await findDraft() : null;
     const respond = (draft) => {
+      if (draft?.customer_id === session.sub && draft.offer_id === offerId && ['hold_preparing', 'hold_review'].includes(draft.status)) {
+        return NextResponse.json({ id, status: draft.status }, { status: 202 });
+      }
       if (!draft || draft.customer_id !== session.sub || draft.offer_id !== offerId ||
         (method === FINANCING ? draft.status !== 'financing_pending' : !/^(sandbox_|awaiting_sandbox_)/.test(draft.status))) {
         return NextResponse.json({ error: 'O pedido já existe com outros dados.' }, { status: 409 });
@@ -80,8 +65,19 @@ export async function POST(request) {
       return invalid('Os viajantes têm de corresponder à oferta seleccionada.');
     }
     const amount = config && amountInKwanza(offer.total_amount, offer.total_currency, config.exchangeRate);
+    if (config && body.sandboxAmount !== amount) return invalid('O valor em kwanzas foi actualizado. Verifique a oferta antes de continuar.');
     if (config && (!amount || expiresAt.getTime() - Date.now() < 120_000)) return invalid('Esta oferta já não permite gerar uma referência Multicaixa de teste.');
-    const status = config ? 'sandbox_reference_pending' : method === FINANCING ? 'financing_pending' : 'pending_contact';
+    const nextStatus = config ? 'sandbox_reference_pending' : method === FINANCING ? 'financing_pending' : 'pending_contact';
+    if (hold && offer.payment_requirements?.requires_instant_payment !== false) return invalid('Esta oferta exige pagamento imediato. Escolha outra oferta para pré-reservar.');
+    if (hold && (new Set(passengers.map(({ id }) => id)).size !== offer.passengers.length ||
+      offer.passengers.some(({ id }) => !passengers.some((passenger) => passenger.id === id)))) {
+      return invalid('Os viajantes têm de corresponder à oferta seleccionada.');
+    }
+    if (method && (body.currency !== offer.total_currency || Number(body.amount) !== Number(offer.total_amount))) {
+      return NextResponse.json({ error: 'O preço foi actualizado. Volte a verificar a oferta antes de continuar.' }, { status: 409 });
+    }
+    const status = hold ? 'hold_preparing' : nextStatus;
+    let duplicate = false;
     const connection = await db.getConnection();
     try {
       await connection.beginTransaction();
@@ -101,13 +97,44 @@ export async function POST(request) {
         JSON.stringify({ firstName: contact.firstName, lastName: contact.lastName, email: contact.email, phone: contact.phone }),
       ]
       );
-      if (config) await connection.execute('INSERT INTO flight_sandbox_payments (booking_id, entity, amount, expires_at) VALUES (?, ?, ?, ?)', [id, config.entity, amount, expiresAt]);
+      if (config && !hold) await connection.execute('INSERT INTO flight_sandbox_payments (booking_id, entity, amount, expires_at) VALUES (?, ?, ?, ?)', [id, config.entity, amount, expiresAt]);
       await connection.commit();
     } catch (error) {
       await connection.rollback();
       if (error?.code !== 'ER_DUP_ENTRY' || !method) throw error;
+      duplicate = true;
     } finally {
       connection.release();
+    }
+    if (duplicate) return await respond(await findDraft());
+    if (hold) {
+      try {
+        const order = await holdFlight(offer, passengers, contact, id);
+        await db.execute('INSERT INTO flight_orders (booking_id, duffel_id, booking_reference) VALUES (?, ?, ?)', [id, order.id, order.booking_reference ?? null]);
+        const { expiresAt: heldUntil, priceExpiresAt, extensionUntil } = holdDeadlines(order);
+        if (config && (!priceExpiresAt || priceExpiresAt.getTime() - Date.now() < 120_000)) {
+          throw new Error('hold_price_not_guaranteed');
+        }
+        if (order.total_currency !== offer.total_currency || Number(order.total_amount) !== Number(offer.total_amount)) {
+          throw new Error('hold_price_changed');
+        }
+        const update = await db.getConnection();
+        try {
+          await update.beginTransaction();
+          await update.execute('UPDATE flight_orders SET expires_at = ?, price_expires_at = ?, extension_until = ? WHERE booking_id = ?', [heldUntil, priceExpiresAt, extensionUntil, id]);
+          if (config) await update.execute('INSERT INTO flight_sandbox_payments (booking_id, entity, amount, expires_at) VALUES (?, ?, ?, ?)', [id, config.entity, amount, priceExpiresAt ?? heldUntil]);
+          await update.execute('UPDATE flight_booking_drafts SET status = ? WHERE id = ?', [nextStatus, id]);
+          await update.commit();
+        } catch (error) {
+          await update.rollback();
+          throw error;
+        } finally {
+          update.release();
+        }
+      } catch (error) {
+        await db.execute("UPDATE flight_booking_drafts SET status = 'hold_review' WHERE id = ?", [id]);
+        console.error('flight-hold', error?.name ?? 'unknown');
+      }
     }
     if (method) return await respond(await findDraft());
     return NextResponse.json({ id, status, currency: offer.total_currency, totalAmount: offer.total_amount }, { status: 201 });

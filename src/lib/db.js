@@ -62,3 +62,27 @@ export async function ensureSandboxPaymentSchema(db = database()) {
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
   return db;
 }
+
+export async function ensureFlightOrderSchema(db) {
+  await db.query(`CREATE TABLE IF NOT EXISTS flight_orders (
+    booking_id CHAR(36) NOT NULL PRIMARY KEY,
+    duffel_id VARCHAR(64) NULL UNIQUE,
+    booking_reference VARCHAR(32) NULL,
+    expires_at DATETIME(3) NULL,
+    price_expires_at DATETIME(3) NULL,
+    extension_until DATETIME(3) NULL,
+    documents JSON NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+}
+
+export async function ensureHoldExtensionSchema(db) {
+  await db.query(`CREATE TABLE IF NOT EXISTS flight_hold_extensions (
+    booking_id CHAR(36) NOT NULL PRIMARY KEY,
+    reference_id INT UNSIGNED NULL UNIQUE,
+    entity CHAR(5) NOT NULL,
+    expires_at DATETIME(3) NOT NULL,
+    registered BOOLEAN NOT NULL DEFAULT FALSE,
+    payment_event_id VARCHAR(32) NULL UNIQUE,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending'
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+}

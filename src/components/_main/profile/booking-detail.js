@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Alert, Box, Card, CardContent, CircularProgress, Divider, Grid, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Checkbox, CircularProgress, FormControlLabel, Divider, Grid, Stack, Typography } from '@mui/material';
 import { bookingStatusLabels } from '@/lib/flight-payment-methods';
 
 const cabinLabels = { economy: 'Económica', premium_economy: 'Económica premium', business: 'Executiva', first: 'Primeira classe' };
@@ -41,10 +41,56 @@ function FlightSegment({ segment }) {
   </Box>;
 }
 
+const formatLuanda = (timestamp) => new Date(timestamp).toLocaleString('pt-PT', { timeZone: 'Africa/Luanda' });
+
 export default function BookingDetail({ id }) {
   const [booking, setBooking] = React.useState(null);
+  const [refreshKey, setRefreshKey] = React.useState(0);
+  const [acceptFee, setAcceptFee] = React.useState(false);
+  const [referenceBusy, setReferenceBusy] = React.useState(false);
+  const [referenceError, setReferenceError] = React.useState('');
+  const [copyMessage, setCopyMessage] = React.useState('');
   const [error, setError] = React.useState('');
-  React.useEffect(() => { fetch(`/api/account/bookings/${id}`).then(async (response) => { const result = await response.json(); if (!response.ok) throw new Error(result.error); setBooking(result.booking); }).catch((requestError) => setError(requestError.message || 'Não foi possível carregar o pedido.')); }, [id]);
+  React.useEffect(() => {
+    let active = true;
+    let refresh;
+    const load = async () => {
+      try {
+        const response = await fetch(`/api/account/bookings/${id}`, { cache: 'no-store' });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error);
+        if (!active) return;
+        setBooking(result.booking);
+        setError('');
+        if (['hold_preparing', 'financing_pending', 'financing_approved', 'sandbox_reference_pending', 'awaiting_sandbox_payment', 'sandbox_payment_confirmed', 'ticketing_pending'].includes(result.booking.status)) {
+          refresh = setTimeout(load, 15_000);
+        }
+      } catch (requestError) {
+        if (active) setError(requestError.message || 'Não foi possível carregar o pedido.');
+      }
+    };
+    load();
+    return () => { active = false; clearTimeout(refresh); };
+  }, [id, refreshKey]);
+
+  async function requestReference(action) {
+    setReferenceBusy(true);
+    setReferenceError('');
+    try {
+      const response = await fetch(`/api/account/bookings/${id}/payment`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, acceptNonRefundable: acceptFee }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      setRefreshKey((key) => key + 1);
+    } catch (error) {
+      setReferenceError(error.message || 'Não foi possível preparar a referência.');
+    } finally {
+      setReferenceBusy(false);
+    }
+  }
   if (error) return <Alert severity="error">{error}</Alert>;
   if (!booking) return <Box py={6} textAlign="center"><CircularProgress /></Box>;
   const slices = (Array.isArray(booking.itinerary) ? booking.itinerary : [])
@@ -52,14 +98,52 @@ export default function BookingDetail({ id }) {
     .map((slice) => slice.filter((segment) => segment && typeof segment === 'object'))
     .filter((slice) => slice.length > 0);
   const payment = booking.payment;
+  const extension = booking.extension;
+  const extensionReference = extension?.status === 'pending' && extension.reference && Date.parse(extension.expiresAt) > Date.now();
+  const issued = booking.status === 'ticket_issued';
+  const holdExpired = booking.holdExpiresAt && Date.parse(booking.holdExpiresAt) <= Date.now();
   const expired = payment && Date.parse(payment.expiresAt) <= Date.now();
   return <Grid container justifyContent="center"><Grid size={{ xs: 12, md: 9 }}><Card><CardContent><Stack spacing={3}>
     <Typography variant="h5">Pedido de reserva {booking.id.slice(0, 8).toUpperCase()}</Typography>
-    <Alert severity="info">{expired ? 'Referência de teste expirada' : bookingStatusLabels[booking.status] ?? booking.status}. Emissão do bilhete pendente.</Alert>
-    {booking.status === 'financing_pending' ? <Typography>O pedido foi registado para análise. A aprovação do financiamento será comunicada pela equipa.</Typography> : null}
+    <Alert severity="info">{expired ? 'Referência de teste expirada' : bookingStatusLabels[booking.status] ?? booking.status}.</Alert>
+    {booking.status === 'financing_pending' ? <Typography>O pedido foi registado para análise. Consulte esta página para acompanhar a decisão.</Typography> : null}
+    {booking.holdExpiresAt && !issued ? <Stack spacing={1}>
+      <Typography>{holdExpired ? 'O prazo da pré-reserva terminou.' : `Pré-reserva até ${formatLuanda(booking.holdExpiresAt)} (Luanda).`}</Typography>
+      <Typography>{booking.priceExpiresAt && Date.parse(booking.priceExpiresAt) > Date.now()
+        ? `Preço garantido até ${formatLuanda(booking.priceExpiresAt)} (Luanda).`
+        : 'O preço precisa de ser confirmado antes da emissão.'}</Typography>
+      {holdExpired ? <Typography><a href="/">Pesquisar outro voo</a></Typography> : null}
+    </Stack> : null}
+    {referenceError ? <Alert severity="error">{referenceError}</Alert> : null}
+    {booking.status === 'sandbox_reference_pending' ? <Button variant="outlined" loading={referenceBusy} onClick={() => requestReference('fare')}>Actualizar referência do voo</Button> : null}
+    {booking.canExtend && !extensionReference && extension?.status !== 'review' ? <Stack spacing={1}>
+      <Typography variant="h6">Estender a pré-reserva até 40 horas</Typography>
+      <FormControlLabel control={<Checkbox checked={acceptFee} onChange={(event) => setAcceptFee(event.target.checked)} />} label="Aceito a taxa não reembolsável de 30.000 Kz." />
+      <Button variant="outlined" loading={referenceBusy} disabled={!acceptFee} onClick={() => requestReference('extension')}>Gerar referência de teste para a taxa</Button>
+    </Stack> : null}
+    {extensionReference ? <Alert severity="info">
+      <Typography fontWeight={700}>Taxa de extensão · Referência de teste</Typography>
+      <Typography>Entidade {extension.entity} · Referência {extension.reference} · 30.000 Kz</Typography>
+      <Typography>Válida até {formatLuanda(extension.expiresAt)} (Luanda). A extensão é activada após a confirmação do pagamento.</Typography>
+    </Alert> : null}
+    {extension?.status === 'confirmed' ? <Alert severity="success">Taxa de extensão confirmada.</Alert> : null}
+    {extension?.status === 'review' ? <Alert severity="warning">O pagamento da extensão está em revisão.</Alert> : null}
+    {issued ? <Alert severity="success">
+      <Typography>Localizador da companhia {booking.bookingReference}</Typography>
+      {booking.tickets?.map((ticket) => <Typography key={ticket}>Bilhete electrónico {ticket}</Typography>)}
+    </Alert> : null}
     {payment && !expired ? <Alert severity="info">
-      <Typography fontWeight={700}>Multicaixa Express · Referência de teste</Typography>
+      <Typography fontWeight={700}>Multicaixa por referência · Teste</Typography>
       <Typography>Entidade {payment.entity} · Referência {payment.reference}</Typography>
+      <Button size="small" onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(`Entidade ${payment.entity} · Referência ${payment.reference} · ${payment.amount} Kz`);
+          setCopyMessage('Dados de pagamento copiados.');
+        } catch {
+          setCopyMessage('Seleccione os dados de pagamento para copiar.');
+        }
+      }}>Copiar dados de pagamento</Button>
+      {copyMessage ? <Typography role="status">{copyMessage}</Typography> : null}
       <Typography>{Number(payment.amount).toLocaleString('pt-PT', { style: 'currency', currency: 'AOA' })}</Typography>
       <Typography>Válida até {new Date(payment.expiresAt).toLocaleString('pt-PT', { timeZone: 'Africa/Luanda' })} (Luanda).</Typography>
     </Alert> : null}
