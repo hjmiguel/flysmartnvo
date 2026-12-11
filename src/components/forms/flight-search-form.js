@@ -55,7 +55,7 @@ export default function FlightSearchForm({ slug }) {
     }
   } else {
     payload = {
-      origin: ['Luanda', 'LAD'],
+      origin: ['Luanda', 'NBJ'],
       destination: ['Lisbon', 'LIS'],
       trip: 'round',
       type: 'economy',
