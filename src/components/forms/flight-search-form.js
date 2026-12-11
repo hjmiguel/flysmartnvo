@@ -6,11 +6,10 @@ import {
   RadioGroup,
   FormControlLabel,
   FormControl,
+  Checkbox,
   Box,
   Stack,
   Fab,
-  MenuItem,
-  Select,
   Button,
   Grid,
 } from '@mui/material';
@@ -101,10 +100,6 @@ export default function FlightSearchForm({ slug }) {
       : dayjs().add(5, 'day')
   );
 
-  const handleCabinClassChange = (event) => {
-    setCabinClass(event.target.value);
-  };
-
   const isRoundTrip = tripType === 'round';
 
   const handleSearch = () => {
@@ -129,18 +124,7 @@ export default function FlightSearchForm({ slug }) {
 
   return (
     <div>
-      <Stack
-        gap={1}
-        alignItems="center"
-        justifyContent="space-between"
-        sx={{
-          mb: 2,
-          flexDirection: {
-            sm: 'row',
-            xs: 'column',
-          },
-        }}
-      >
+      <Stack gap={1} alignItems="center" justifyContent="space-between" sx={{ mb: 2, flexDirection: { sm: 'row', xs: 'column' } }}>
         <FormControl>
           <RadioGroup
             row
@@ -151,44 +135,25 @@ export default function FlightSearchForm({ slug }) {
           >
             <FormControlLabel
               value="oneway"
-              control={<Radio />}
+              control={<Radio sx={{ display: 'none' }} />}
               label="Só ida"
+              sx={{ m: 0, '& .MuiFormControlLabel-label': { px: 2, py: 1, borderRadius: 2, fontWeight: 700, color: tripType === 'oneway' ? 'common.white' : 'text.secondary', bgcolor: tripType === 'oneway' ? 'primary.main' : 'transparent' } }}
             />
             <FormControlLabel
               value="round"
-              control={<Radio />}
+              control={<Radio sx={{ display: 'none' }} />}
               label="Ida e volta"
+              sx={{ m: 0, '& .MuiFormControlLabel-label': { px: 2, py: 1, borderRadius: 2, fontWeight: 700, color: tripType === 'round' ? 'common.white' : 'text.secondary', bgcolor: tripType === 'round' ? 'primary.main' : 'transparent' } }}
             />
           </RadioGroup>
         </FormControl>
-        <Stack direction="row" gap={1}>
-          <FormControl fullWidth sx={{ width: 200 }} size="small">
-            <Select
-              size="small"
-              labelId="cabin-class-select-label"
-              id="cabin-class-select"
-              value={cabinClass}
-              onChange={handleCabinClassChange}
-              sx={{
-                '& .MuiSelect-select': {
-                  fontWeight: 500,
-                },
-              }}
-            >
-              <MenuItem value="economy">Económica</MenuItem>
-              <MenuItem value="economy-premium">Económica premium</MenuItem>
-              <MenuItem value="business">Executiva</MenuItem>
-              <MenuItem value="first">Primeira classe</MenuItem>
-            </Select>
-          </FormControl>
-        </Stack>
       </Stack>
       <Box sx={{ width: '100%' }}>
         <Grid container spacing={2}>
           <Grid
             size={
               isHome
-                ? 12
+                ? { xs: 12, md: 4.5 }
                 : {
                     xs: 12,
                     md: isRoundTrip ? 5.6 : 6,
@@ -209,6 +174,7 @@ export default function FlightSearchForm({ slug }) {
                 ? {
                     xs: 12,
                     sm: 6,
+                    md: 2.5,
                   }
                 : { xs: 12, md: isRoundTrip ? 3 : 2 }
             }
@@ -234,6 +200,7 @@ export default function FlightSearchForm({ slug }) {
                 ? {
                     xs: 12,
                     sm: 6,
+                    md: 3,
                   }
                 : { xs: 12, sm: 10, md: isRoundTrip ? 2.6 : 3.2 }
             }
@@ -245,12 +212,14 @@ export default function FlightSearchForm({ slug }) {
                 adults: payload.adults,
               }}
               setTravelers={(v) => setTravelers(v)}
+              cabinClass={cabinClass}
+              setCabinClass={setCabinClass}
             />
           </Grid>
           <Grid
             size={
               isHome
-                ? 12
+                ? { xs: 12, md: 2 }
                 : {
                     xs: 12,
                     sm: 2,
@@ -298,6 +267,12 @@ export default function FlightSearchForm({ slug }) {
           </Grid>
         </Grid>
       </Box>
+      {isHome ? (
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={0.5} mt={2} alignItems={{ sm: 'center' }}>
+          <FormControlLabel control={<Checkbox size="small" />} label="Voos directos" sx={{ '& .MuiFormControlLabel-label': { fontSize: 14, fontWeight: 600 } }} />
+          <FormControlLabel control={<Checkbox size="small" />} label="Bagagem de porão incluída" sx={{ '& .MuiFormControlLabel-label': { fontSize: 14, fontWeight: 600 } }} />
+        </Stack>
+      ) : null}
     </div>
   );
 }

@@ -150,14 +150,14 @@ export default function Asynchronous({
     >
       <CitySelect
         data={data}
-        label="Leaving from"
+        label="Cidade ou aeroporto"
         isDeparture
         departureAirport={departureAirport}
         setDepartureAirport={setDepartureAirport}
       />
       <CitySelect
         data={data}
-        label="Going to"
+        label="Cidade ou aeroporto"
         setArrivalAirport={setArrivalAirport}
         arrivalAirport={arrivalAirport}
       />

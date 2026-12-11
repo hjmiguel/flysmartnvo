@@ -7,6 +7,9 @@ import Stack from '@mui/material/Stack';
 import Menu from '@mui/material/Menu';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
+import FormControl from '@mui/material/FormControl';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
 
 // Importing icons for UI interaction
 import { CiCircleMinus, CiCirclePlus } from 'react-icons/ci'; // Plus & minus icons for increment/decrement
@@ -57,7 +60,7 @@ const StyledMenu = styled((props) => (
 }));
 
 export default function CustomizedMenus({ ...props }) {
-  const { setTravelers, travelers } = props;
+  const { setTravelers, travelers, cabinClass = 'economy', setCabinClass } = props;
   const [anchorEl, setAnchorEl] = React.useState(null);
   const [adults, setAdults] = React.useState(1);
   const [childrens, setChildrens] = React.useState(0);
@@ -182,7 +185,10 @@ export default function CustomizedMenus({ ...props }) {
           }}
         >
           <IoPeopleOutline fontSize={20} />
-          Travelers: {adults + childrens + infants}
+          <Stack alignItems="flex-start" spacing={0}>
+            <Typography component="span" variant="caption" color="text.secondary" lineHeight={1.2}>Viajantes e classe</Typography>
+            <Typography component="span" variant="subtitle2" color="text.primary">{adults + childrens + infants} · {({ economy: 'Económica', 'economy-premium': 'Económica premium', business: 'Executiva', first: 'Primeira classe' })[cabinClass]}</Typography>
+          </Stack>
         </Stack>
       </Button>
       <StyledMenu
@@ -195,6 +201,17 @@ export default function CustomizedMenus({ ...props }) {
         onClose={handleClose}
       >
         <Stack gap={2} p={2}>
+          {setCabinClass ? (
+            <FormControl size="small" fullWidth>
+              <Typography variant="subtitle2" mb={0.5}>Classe</Typography>
+              <Select value={cabinClass} onChange={(event) => setCabinClass(event.target.value)}>
+                <MenuItem value="economy">Económica</MenuItem>
+                <MenuItem value="economy-premium">Económica premium</MenuItem>
+                <MenuItem value="business">Executiva</MenuItem>
+                <MenuItem value="first">Primeira classe</MenuItem>
+              </Select>
+            </FormControl>
+          ) : null}
           <Stack
             direction="row"
             gap={1}
@@ -203,10 +220,10 @@ export default function CustomizedMenus({ ...props }) {
           >
             <div>
               <Typography variant="subtitle1" color="text.primary">
-                Adults
+                Adultos
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                +12 Years
+                12+ anos
               </Typography>
             </div>
             <Stack direction="row" alignItems={'center'}>
@@ -242,10 +259,10 @@ export default function CustomizedMenus({ ...props }) {
           >
             <div>
               <Typography variant="subtitle1" color="text.primary">
-                Children
+                Crianças
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                2 to 11 Years
+                2 a 11 anos
               </Typography>
             </div>
             <Stack direction="row" alignItems={'center'}>
@@ -282,10 +299,10 @@ export default function CustomizedMenus({ ...props }) {
           >
             <div>
               <Typography variant="subtitle1" color="text.primary">
-                Infants
+                Bebés
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                -2 years
+                Menos de 2 anos
               </Typography>
             </div>
             <Stack direction="row" alignItems={'center'}>
