@@ -3,6 +3,8 @@ import { sessionFromToken, SESSION_COOKIE } from '@/lib/auth';
 import { ensureBookingDraftSchema, ensureFlightOrderSchema } from '@/lib/db';
 import { createTicketPdf, ticketNumbers } from '@/lib/ticket-pdf.mjs';
 
+import { bookingFareConditions } from '@/lib/booking-fare';
+
 export const runtime = 'nodejs';
 
 const unavailable = () => NextResponse.json({ error: 'Bilhete indisponível.' }, {
@@ -25,7 +27,7 @@ export async function GET(request, { params }) {
     const db = await ensureBookingDraftSchema();
     await ensureFlightOrderSchema(db);
     const [[row]] = await db.execute(`
-      SELECT b.id, b.itinerary, o.booking_reference, o.documents
+      SELECT b.id, b.itinerary, o.booking_reference, o.documents, o.duffel_id
       FROM flight_booking_drafts b
       INNER JOIN flight_orders o ON o.booking_id = b.id
       WHERE b.id = ? AND b.customer_id = ? AND b.status = 'ticket_issued'
@@ -36,6 +38,7 @@ export async function GET(request, { params }) {
     if (!tickets.length) return unavailable();
     const pdf = await createTicketPdf({
       id: row.id, itinerary: row.itinerary, bookingReference: row.booking_reference, tickets,
+      conditions: await bookingFareConditions(row.itinerary, row.duffel_id),
     });
     return new Response(pdf, {
       headers: {
