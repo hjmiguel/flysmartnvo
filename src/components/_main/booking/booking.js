@@ -25,6 +25,7 @@ import { isValidPhoneNumber } from 'react-phone-number-input';
 // Custom Components
 import BookingForm from 'src/components/forms/booking';
 import FlightDetails from '@/components/cards/flight-details';
+import { bookingStatusLabels, FINANCING, flightPaymentMethods } from '@/lib/flight-payment-methods';
 
 // Redux State Management
 import { useSelector, useDispatch, booking, flightSlice } from '@/redux';
@@ -38,7 +39,8 @@ const Booking = () => {
 
   const dispatch = useDispatch();
   const [loading, setLoading] = React.useState(false);
-  const [bookingReference, setBookingReference] = React.useState('');
+  const [checkout, setCheckout] = React.useState(null);
+  const pendingRequest = React.useRef(null);
   const [submitError, setSubmitError] = React.useState('');
   const [account, setAccount] = React.useState(null);
 
@@ -91,13 +93,15 @@ const Booking = () => {
       email: '',
       firstName: '',
       lastName: '',
-      paymentMethod: '',
+      paymentMethod: FINANCING,
+      acceptTerms: false,
     },
     enableReinitialize: true,
     validationSchema: Yup.object().shape({
       firstName: Yup.string().required('First name is required'),
       lastName: Yup.string().required('Last name is required'),
-      paymentMethod: Yup.string().required('Payment Method is required'),
+      paymentMethod: Yup.string().oneOf(flightPaymentMethods.map(({ key }) => key)).required('Seleccione um método de pagamento.'),
+      acceptTerms: Yup.boolean().oneOf([true], 'Aceite os termos e condições.'),
       email: Yup.string()
         .email('Email is not valid')
         .required('Email is required'),
@@ -130,15 +134,20 @@ const Booking = () => {
       ),
     }),
     onSubmit: async (values) => {
-      if (revalidation.loading || revalidation.error || !currentBooking?.offerId) return;
+      if (checkout || revalidation.loading || revalidation.error || !currentBooking?.offerId) return;
       try {
         setLoading(true);
         setSubmitError('');
+        const requestKey = `${currentBooking.offerId}:${values.paymentMethod}`;
+        if (pendingRequest.current?.key !== requestKey) pendingRequest.current = { key: requestKey, id: crypto.randomUUID() };
         const response = await fetch('/api/bookings/drafts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             offerId: currentBooking.offerId,
+            paymentMethod: values.paymentMethod,
+            requestId: pendingRequest.current.id,
+            acceptTerms: values.acceptTerms,
             contact: {
               firstName: values.firstName,
               lastName: values.lastName,
@@ -150,7 +159,7 @@ const Booking = () => {
         });
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || 'Não foi possível criar o pedido de reserva.');
-        setBookingReference(result.id);
+        setCheckout(result);
         dispatch(flightSlice.actions.confirmBooking({
           bookingDetails: currentBooking,
           contactDetails: {
@@ -237,10 +246,16 @@ const Booking = () => {
           {revalidation.error ? <Grid size={12}><Alert severity="warning">{revalidation.error} Volte aos resultados para escolher outra oferta.</Alert></Grid> : null}
           {account ? <Grid size={12}><Alert severity="info">Os dados de contacto da sua conta foram preenchidos. Complete apenas os dados em falta para cada viajante.</Alert></Grid> : null}
           {submitError ? <Grid size={12}><Alert severity="error">{submitError}</Alert></Grid> : null}
-          {bookingReference ? <Grid size={12}><Alert severity="success">Pedido de reserva criado com a referência {bookingReference}. Um agente confirmará o pagamento e a emissão antes de qualquer cobrança.</Alert></Grid> : null}
+          {checkout ? <Grid size={12}><Alert severity="success">
+            {bookingStatusLabels[checkout.status] ?? checkout.status}. Consulte o <a href={`/invoice/${checkout.id}`}>pedido de reserva</a>.
+            {checkout.status === 'awaiting_sandbox_payment' && checkout.payment ? <p>
+              Referência de teste {checkout.payment.reference} · Entidade {checkout.payment.entity} · {Number(checkout.payment.amount).toLocaleString('pt-PT', { style: 'currency', currency: 'AOA' })} · Válida até {new Date(checkout.payment.expiresAt).toLocaleString('pt-PT', { timeZone: 'Africa/Luanda' })} (Luanda).
+            </p> : null}
+          </Alert></Grid> : null}
           <Grid size={{ xs: 12, md: 8 }}>
             <BookingForm
               isLoading={loading}
+              submitDisabled={revalidation.loading || Boolean(revalidation.error) || !currentBooking?.offerId || Boolean(checkout)}
               formik={{ ...formikRest, setFieldValue }}
             />
           </Grid>

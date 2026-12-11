@@ -2,7 +2,7 @@
 import React from 'react';
 
 // MUI Components (Material UI)
-import { alpha, styled, useTheme } from '@mui/material';
+import { styled } from '@mui/material';
 import {
   Card,
   Stack,
@@ -15,11 +15,15 @@ import {
   Skeleton,
   CardHeader,
   MenuItem,
+  Checkbox,
+  FormControlLabel,
+  FormHelperText,
+  Radio,
+  RadioGroup,
 } from '@mui/material';
 
 // Icons
 // import { FaPaypal, FaStripeS } from 'react-icons/fa'; // PayPal icon
-import { FaRegCircleCheck } from 'react-icons/fa6';
 
 // Importing external JSON data (country list)
 import { _countries } from '@/_mock/countries';
@@ -31,15 +35,14 @@ import PhoneInput from 'src/components/phone-input';
 import { capitalize } from 'lodash';
 import DatePicker from 'src/components/selects/date';
 import dayjs from 'dayjs';
-import { paymentMethodsList } from '@/_mock/payment-methods/data';
+import { flightPaymentMethods } from '@/lib/flight-payment-methods';
 
 const LabelStyle = styled(Typography)(({ theme }) => ({
   color: theme.palette.text.secondary,
 }));
 
 export default function CategoryForm({ ...props }) {
-  const { formik, isLoading } = props;
-  const theme = useTheme();
+  const { formik, isLoading, submitDisabled } = props;
 
   const categoryLoading = false;
 
@@ -491,131 +494,41 @@ export default function CategoryForm({ ...props }) {
           </CardContent>
         </Card>
         <Card>
-          <CardHeader
-            title="Payment Method"
-            subheader="Choose how you want to pay"
-          />
-
+          <CardHeader title="Método de pagamento" />
           <CardContent>
-            <Grid container spacing={2}>
-              {paymentMethodsList.map((method) => {
-                const isActive = values.paymentMethod === method.key;
-
-                return (
-                  <Grid size={{ xs: 12, md: 6 }} key={method.key}>
-                    <Box
-                      onClick={() => setFieldValue('paymentMethod', method.key)}
-                      sx={{
-                        position: 'relative',
-                        cursor: 'pointer',
-                        borderRadius: 2,
-                        border: '2px solid',
-                        borderColor: isActive ? 'primary.main' : 'divider',
-                        p: 2.5,
-                        transition: 'all 0.25s ease',
-                        backgroundColor: isActive
-                          ? alpha(theme.palette.primary.light, 0.05)
-                          : 'background.paper',
-                        '&:hover': {
-                          borderColor: 'primary.main',
-                          boxShadow: 3,
-                        },
-                      }}
-                    >
-                      {isActive && (
-                        <Box
-                          sx={{
-                            position: 'absolute',
-                            top: 5,
-                            right: 8,
-                          }}
-                        >
-                          <FaRegCircleCheck
-                            color={theme.palette.primary.main}
-                          />
-                        </Box>
-                      )}
-                      <Stack direction="row" spacing={2} alignItems="center">
-                        {/* Icon */}
-                        <Box
-                          sx={{
-                            color: method.color,
-                            display: 'flex',
-                            alignItems: 'center',
-                          }}
-                        >
-                          {method.icon}
-                        </Box>
-
-                        {/* Text */}
-                        <Box flexGrow={1}>
-                          <Typography fontSize={16} fontWeight={600}>
-                            {method.label}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {method.description}
-                          </Typography>
-                        </Box>
-                      </Stack>
-                    </Box>
-                  </Grid>
-                );
-              })}
-            </Grid>
+            <RadioGroup
+              aria-label="Método de pagamento"
+              name="paymentMethod"
+              value={values.paymentMethod}
+              onChange={(event) => setFieldValue('paymentMethod', event.target.value)}
+            >
+              {flightPaymentMethods.map(({ key, label, description }) => (
+                <FormControlLabel
+                  key={key}
+                  value={key}
+                  control={<Radio />}
+                  label={<Box sx={{ my: 1 }}>
+                    <Typography fontWeight={600}>{label}</Typography>
+                    <Typography variant="body2" color="text.secondary">{description}</Typography>
+                  </Box>}
+                />
+              ))}
+            </RadioGroup>
+            <FormControlLabel
+              control={<Checkbox checked={values.acceptTerms} onChange={(event) => setFieldValue('acceptTerms', event.target.checked)} />}
+              label={<span>Li e aceito os <a href="/terms-conditions" target="_blank" rel="noreferrer">termos e condições</a>.</span>}
+            />
+            {touched.acceptTerms && errors.acceptTerms ? <FormHelperText error>{errors.acceptTerms}</FormHelperText> : null}
           </CardContent>
         </Card>
-        {/* <Card>
-          <CardHeader title="Payment Methods" />
-          <CardContent>
-            <Grid container spacing={2}>
-              {paymentMethodsList.map((gateway) => (
-                <Grid
-                  size={{
-                    xs: 12,
-                    md: 4,
-                  }}
-                  key={gateway}
-                >
-                  <Button
-                    variant={
-                      values.paymentMethod === gateway
-                        ? 'contained'
-                        : 'outlined'
-                    }
-                    color={
-                      values.paymentMethod === gateway ? 'primary' : 'inherit'
-                    }
-                    size="large"
-                    fullWidth
-                    startIcon={
-                      gateway === 'Paypal' ? <FaPaypal /> : <FaStripeS />
-                    }
-                    onClick={() => setFieldValue('paymentMethod', gateway)}
-                    sx={{
-                      height: 80,
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      fontSize: 16,
-                      span: {
-                        marginLeft: 0,
-                        marginRight: 0,
-                      },
-                    }}
-                  >
-                    {gateway || ''}
-                  </Button>
-                </Grid>
-              ))}
-            </Grid>
-          </CardContent>
-        </Card> */}
         <Button
           type="submit"
           size="large"
           variant="contained"
           loading={isLoading}
+          disabled={submitDisabled || !values.acceptTerms}
         >
-          Submit
+          Processar pagamento
         </Button>
       </Stack>
     </Box>
