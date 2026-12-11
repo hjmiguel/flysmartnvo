@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import { useRouter } from 'next/navigation';
 
 // MUI Components
 import { Grid, Alert, CircularProgress, Stack } from '@mui/material';
@@ -38,6 +39,7 @@ const Booking = () => {
   const [revalidation, setRevalidation] = React.useState({ loading: Boolean(bookingData?.offerId), error: '' });
 
   const dispatch = useDispatch();
+  const router = useRouter();
   const [loading, setLoading] = React.useState(false);
   const [checkout, setCheckout] = React.useState(null);
   const pendingRequest = React.useRef(null);
@@ -75,7 +77,7 @@ const Booking = () => {
           id: trav.id,
           type: trav.type,
           count: trav.count,
-          dateOfBirth: '1998-02-02',
+          dateOfBirth: '',
           name: { firstName: '', lastName: '' },
           gender: '',
           documents: [
@@ -83,8 +85,8 @@ const Booking = () => {
               documentType: 'Passport',
               number: '',
               expiryDate: '',
-              issuanceCountry: 'USA',
-              nationality: 'USA',
+              issuanceCountry: '',
+              nationality: '',
               holder: true,
             },
           ],
@@ -98,27 +100,27 @@ const Booking = () => {
     },
     enableReinitialize: true,
     validationSchema: Yup.object().shape({
-      firstName: Yup.string().required('First name is required'),
-      lastName: Yup.string().required('Last name is required'),
+      firstName: Yup.string().required('Indique o primeiro nome.'),
+      lastName: Yup.string().required('Indique o apelido.'),
       paymentMethod: Yup.string().oneOf(flightPaymentMethods.map(({ key }) => key)).required('Seleccione um método de pagamento.'),
       acceptTerms: Yup.boolean().oneOf([true], 'Aceite os termos e condições.'),
       email: Yup.string()
-        .email('Email is not valid')
-        .required('Email is required'),
+        .email('Introduza um e-mail válido.')
+        .required('Indique o e-mail.'),
       phone: Yup.string()
-        .required('Phone is required')
-        .test('is-valid-phone', 'Phone number is not valid', (value) =>
+        .required('Indique o telefone.')
+        .test('is-valid-phone', 'Introduza um telefone válido.', (value) =>
           isValidPhoneNumber(value || '')
         ),
       travelers: Yup.array().of(
         Yup.object().shape({
           id: Yup.string().required('ID is required'),
           name: Yup.object().shape({
-            firstName: Yup.string().required('First Name is required'),
-            lastName: Yup.string().required('Last Name is required'),
+            firstName: Yup.string().required('Indique o primeiro nome.'),
+            lastName: Yup.string().required('Indique o apelido.'),
           }),
-          dateOfBirth: Yup.string().required('Date of Birth is required'),
-          gender: Yup.string().required('Gender is required'),
+          dateOfBirth: Yup.string().required('Indique a data de nascimento.'),
+          gender: Yup.string().required('Seleccione o género.'),
           // documents: Yup.array().of(
           //   Yup.object().shape({
           //     documentType: Yup.string().required('Document Type is required'),
@@ -134,7 +136,7 @@ const Booking = () => {
       ),
     }),
     onSubmit: async (values) => {
-      if (checkout || revalidation.loading || revalidation.error || !currentBooking?.offerId) return;
+      if (checkout || currentBooking?.holdAvailable !== true || revalidation.loading || revalidation.error || !currentBooking?.offerId) return;
       try {
         setLoading(true);
         setSubmitError('');
@@ -145,6 +147,9 @@ const Booking = () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             offerId: currentBooking.offerId,
+            amount: currentBooking.price,
+            currency: currentBooking.currency,
+            sandboxAmount: currentBooking.sandboxAmount,
             paymentMethod: values.paymentMethod,
             requestId: pendingRequest.current.id,
             acceptTerms: values.acceptTerms,
@@ -154,7 +159,10 @@ const Booking = () => {
               email: values.email,
               phone: values.phone,
             },
-            passengers: values.travelers,
+            passengers: values.travelers.map((traveller, index) => ({
+              ...traveller,
+              id: currentBooking.passengerIds?.[index] || traveller.id,
+            })),
           }),
         });
         const result = await response.json();
@@ -173,6 +181,7 @@ const Booking = () => {
           draftId: result.id,
           bookingStatus: result.status,
         }));
+        router.push(`/invoice/${result.id}`);
       } catch (error) {
         setSubmitError(error.message || 'Não foi possível criar o pedido de reserva.');
       } finally {
@@ -256,6 +265,8 @@ const Booking = () => {
             <BookingForm
               isLoading={loading}
               submitDisabled={revalidation.loading || Boolean(revalidation.error) || !currentBooking?.offerId || Boolean(checkout)}
+              sandboxAmount={currentBooking?.sandboxAmount}
+              holdAvailable={currentBooking?.holdAvailable}
               formik={{ ...formikRest, setFieldValue }}
             />
           </Grid>

@@ -38,3 +38,8 @@ export function sessionFromToken(token) {
 export function publicUser(user) {
   return { id: user.id, firstName: user.first_name, lastName: user.last_name, email: user.email, phone: user.phone || '', gender: user.gender || '' };
 }
+
+export function isBookingAdmin(session) {
+  const addresses = (process.env.FLIGHT_BOOKING_ADMIN_EMAILS || '').toLowerCase().split(',').map((email) => email.trim()).filter(Boolean);
+  return Boolean(session?.sub && session.email && addresses.includes(session.email.toLowerCase()));
+}
