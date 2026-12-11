@@ -2,7 +2,7 @@
 import React from 'react';
 
 // MUI Components
-import { Grid } from '@mui/material';
+import { Grid, Alert, CircularProgress, Stack } from '@mui/material';
 
 // React Query (Data fetching & mutations)
 // import { useQuery, useMutation } from "react-query";
@@ -35,9 +35,36 @@ const Booking = () => {
   const router = useRouter();
   const bookingState = useSelector(booking);
   const bookingData = bookingState?.bookingDetails || bookingState;
+  const [currentBooking, setCurrentBooking] = React.useState(bookingData);
+  const [revalidation, setRevalidation] = React.useState({ loading: Boolean(bookingData?.offerId), error: '' });
 
   const dispatch = useDispatch();
   const [loading, setLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    setCurrentBooking(bookingData);
+    if (!bookingData?.offerId) {
+      setRevalidation({ loading: false, error: '' });
+      return undefined;
+    }
+    const controller = new AbortController();
+    const refreshOffer = async () => {
+      setRevalidation({ loading: true, error: '' });
+      try {
+        const response = await fetch(`/api/flights/offers/${bookingData.offerId}`, { signal: controller.signal });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'A oferta deixou de estar disponível.');
+        if (!controller.signal.aborted) {
+          setCurrentBooking((current) => ({ ...current, ...result.offer }));
+          setRevalidation({ loading: false, error: '' });
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) setRevalidation({ loading: false, error: error.message || 'Não foi possível revalidar a oferta.' });
+      }
+    };
+    refreshOffer();
+    return () => controller.abort();
+  }, [bookingData?.offerId]);
   const { setFieldValue, ...formikRest } = useFormik({
     initialValues: {
       travelers:
@@ -102,9 +129,10 @@ const Booking = () => {
       ),
     }),
     onSubmit: async (values) => {
+      if (revalidation.loading || revalidation.error || !currentBooking?.offerId) return;
       try {
         const payload = {
-          bookingDetails: bookingData,
+          bookingDetails: currentBooking,
           contactDetails: {
             firstName: values.firstName,
             lastName: values.lastName,
@@ -163,6 +191,8 @@ const Booking = () => {
             },
           }}
         >
+          {revalidation.loading ? <Grid size={12}><Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={18} /> A revalidar preço e disponibilidade da oferta…</Stack></Grid> : null}
+          {revalidation.error ? <Grid size={12}><Alert severity="warning">{revalidation.error} Volte aos resultados para escolher outra oferta.</Alert></Grid> : null}
           <Grid size={{ xs: 12, md: 8 }}>
             <BookingForm
               isLoading={loading}
@@ -170,7 +200,7 @@ const Booking = () => {
             />
           </Grid>
           <Grid size={{ xs: 12, md: 4 }}>
-            <FlightDetails data={bookingData} />
+            <FlightDetails data={currentBooking} />
           </Grid>
         </Grid>
       </Form>
