@@ -21,7 +21,6 @@ import { isValidPhoneNumber } from 'react-phone-number-input';
 // import toast from 'react-hot-toast';
 
 // Navigation
-import { useRouter } from '@bprogress/next';
 
 // Custom Components
 import BookingForm from 'src/components/forms/booking';
@@ -32,7 +31,6 @@ import { useSelector, useDispatch, booking, flightSlice } from '@/redux';
 // import ExpiryCountDown from "@/components/expiryCountdown";
 
 const Booking = () => {
-  const router = useRouter();
   const bookingState = useSelector(booking);
   const bookingData = bookingState?.bookingDetails || bookingState;
   const [currentBooking, setCurrentBooking] = React.useState(bookingData);
@@ -40,6 +38,8 @@ const Booking = () => {
 
   const dispatch = useDispatch();
   const [loading, setLoading] = React.useState(false);
+  const [bookingReference, setBookingReference] = React.useState('');
+  const [submitError, setSubmitError] = React.useState('');
 
   React.useEffect(() => {
     setCurrentBooking(bookingData);
@@ -131,7 +131,26 @@ const Booking = () => {
     onSubmit: async (values) => {
       if (revalidation.loading || revalidation.error || !currentBooking?.offerId) return;
       try {
-        const payload = {
+        setLoading(true);
+        setSubmitError('');
+        const response = await fetch('/api/bookings/drafts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            offerId: currentBooking.offerId,
+            contact: {
+              firstName: values.firstName,
+              lastName: values.lastName,
+              email: values.email,
+              phone: values.phone,
+            },
+            passengers: values.travelers,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Não foi possível criar o pedido de reserva.');
+        setBookingReference(result.id);
+        dispatch(flightSlice.actions.confirmBooking({
           bookingDetails: currentBooking,
           contactDetails: {
             firstName: values.firstName,
@@ -141,16 +160,13 @@ const Booking = () => {
           },
           paymentMethod: values.paymentMethod,
           travelers: values.travelers,
-        };
-        console.log('Booking payload:', payload);
-        setLoading(true);
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        setLoading(false);
-        dispatch(flightSlice.actions.confirmBooking(payload));
-
-        router.push('/invoice/' + '68e375bca3cb569213c388ee');
+          draftId: result.id,
+          bookingStatus: result.status,
+        }));
       } catch (error) {
-        console.error(error);
+        setSubmitError(error.message || 'Não foi possível criar o pedido de reserva.');
+      } finally {
+        setLoading(false);
       }
     },
   });
@@ -193,6 +209,8 @@ const Booking = () => {
         >
           {revalidation.loading ? <Grid size={12}><Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={18} /> A revalidar preço e disponibilidade da oferta…</Stack></Grid> : null}
           {revalidation.error ? <Grid size={12}><Alert severity="warning">{revalidation.error} Volte aos resultados para escolher outra oferta.</Alert></Grid> : null}
+          {submitError ? <Grid size={12}><Alert severity="error">{submitError}</Alert></Grid> : null}
+          {bookingReference ? <Grid size={12}><Alert severity="success">Pedido de reserva criado com a referência {bookingReference}. Um agente confirmará o pagamento e a emissão antes de qualquer cobrança.</Alert></Grid> : null}
           <Grid size={{ xs: 12, md: 8 }}>
             <BookingForm
               isLoading={loading}
