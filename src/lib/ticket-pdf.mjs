@@ -61,7 +61,7 @@ async function downloadLogo(code, read = fetch) {
   }
 }
 
-export async function createTicketPdf({ id, bookingReference, tickets, itinerary }, fetchLogo = fetch) {
+export async function createTicketPdf({ id, bookingReference, tickets, itinerary, conditions }, fetchLogo = fetch) {
   const slices = list(itinerary).map((slice) =>
     (Array.isArray(slice) ? slice : Array.isArray(slice?.segments) ? slice.segments : [slice])
       .filter((segment) => segment && typeof segment === 'object')
@@ -149,6 +149,26 @@ export async function createTicketPdf({ id, bookingReference, tickets, itinerary
       y += 5;
     }
     y += 3;
+  }
+
+  if (conditions) {
+    pageSpace(30);
+    text('Condições da tarifa', { size: 16, bold: true });
+    if (!conditions.confirmed) {
+      text('Informação da oferta guardada, quando disponível.', { size: 10, color: muted });
+    }
+    y += 4;
+    for (const { label, description } of [...conditions.fare, ...conditions.baggage]) {
+      pageSpace(20);
+      text(label, { size: 11, bold: true });
+      text(description, { size: 10, color: muted });
+      y += 3;
+    }
+    for (const note of conditions.notes) {
+      pageSpace(15);
+      text(note, { size: 10, color: muted });
+      y += 3;
+    }
   }
 
   const pages = pdf.getNumberOfPages();

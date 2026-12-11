@@ -245,6 +245,17 @@ export default function BookingDetail({ id, backUrl = '/account?tab=upcoming' })
             </Fact></Grid>
           </Grid>
           <TripItinerary itinerary={booking.itinerary} />
+          {booking.conditions && (
+            <Stack component="section" aria-labelledby="fare-title" spacing={1.5} sx={panel}>
+              <Typography component="h2" id="fare-title" variant="h6" fontWeight={700}>Condições da tarifa</Typography>
+              {!booking.conditions.confirmed && <Typography variant="body2" color="text.secondary">Informação da oferta guardada, quando disponível.</Typography>}
+              <Stack component="dl" spacing={1.25} sx={{ m: 0 }}>
+                {booking.conditions.fare.map(({ label, description }) => <Fact key={label} title={label}>{description}</Fact>)}
+                {booking.conditions.baggage.map(({ label, description }, index) => <Fact key={index} title={`Bagagem · ${label}`}>{description}</Fact>)}
+              </Stack>
+              {booking.conditions.notes.map((note) => <Typography key={note} variant="body2" color="text.secondary">{note}</Typography>)}
+            </Stack>
+          )}
           <Stack component="section" aria-labelledby="payment-title" spacing={1.5} sx={panel}>
             <Typography component="h2" id="payment-title" variant="h6" fontWeight={700}>Estado do pagamento</Typography>
             <Typography fontWeight={600}>{paymentLabel(booking, expired)}</Typography>

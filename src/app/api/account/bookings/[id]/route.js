@@ -5,6 +5,8 @@ import { ensureBookingDraftSchema, ensureFlightOrderSchema, ensureHoldExtensionS
 import { EXTENSION_AMOUNT } from '@/lib/flight-orders';
 import { sandboxConfig } from '@/lib/proxypay-sandbox';
 
+import { bookingFareConditions } from '@/lib/booking-fare';
+
 export const runtime = 'nodejs';
 
 export async function GET(request, { params }) {
@@ -17,7 +19,7 @@ export async function GET(request, { params }) {
     const row = rows[0];
     if (!row) return NextResponse.json({ error: 'Pedido de reserva não encontrado.' }, { status: 404 });
     await ensureFlightOrderSchema(db);
-    const [[hold]] = await db.execute('SELECT booking_reference, expires_at, price_expires_at, extension_until, documents FROM flight_orders WHERE booking_id = ?', [row.id]);
+    const [[hold]] = await db.execute('SELECT duffel_id, booking_reference, expires_at, price_expires_at, extension_until, documents FROM flight_orders WHERE booking_id = ?', [row.id]);
     let extension = null;
     const canExtend = Boolean(sandboxConfig() && hold?.extension_until > hold?.expires_at &&
       hold.expires_at > new Date(Date.now() + 120_000) &&
@@ -53,6 +55,7 @@ export async function GET(request, { params }) {
       contact: typeof row.contact === 'string' ? JSON.parse(row.contact) : row.contact,
       createdAt: row.created_at, updatedAt: row.updated_at, payment, paymentMethod, paymentConfirmed,
       canExtend, extension,
+      conditions: await bookingFareConditions(row.itinerary, row.status === 'ticket_issued' ? hold?.duffel_id : null),
       holdExpiresAt: hold?.expires_at,
       priceExpiresAt: hold?.price_expires_at,
       bookingReference: row.status === 'ticket_issued' ? hold?.booking_reference : null,

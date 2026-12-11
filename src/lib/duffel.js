@@ -1,3 +1,5 @@
+import { snapshotBags, snapshotFareConditions } from './fare-conditions.mjs';
+
 const DUFFEL_BASE_URL = process.env.DUFFEL_API_BASE_URL || 'https://api.duffel.com';
 
 export class DuffelError extends Error {
@@ -122,6 +124,9 @@ export function toFlightCard(offer) {
         price: offer.total_amount,
         currency: offer.total_currency,
         baggage,
+        baggage_by_traveler: snapshotBags(segment.passengers),
+        fare_conditions: snapshotFareConditions(offer.conditions),
+        slice_change: snapshotFareConditions(slice.conditions).change_before_departure,
         refundable: Boolean(offer.conditions?.refund_before_departure?.allowed),
         offerId: offer.id,
       };
