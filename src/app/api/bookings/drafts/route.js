@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { NextResponse } from 'next/server';
-import { database } from '@/lib/db';
+import { ensureBookingDraftSchema } from '@/lib/db';
 import { DuffelError, duffelRequest, toFlightCard } from '@/lib/duffel';
 
 export const runtime = 'nodejs';
@@ -27,7 +27,8 @@ export async function POST(request) {
     const result = await duffelRequest(`/air/offers/${offerId}`, { method: 'GET' });
     const offer = result.data;
     const id = randomUUID();
-    await database().execute(
+    const db = await ensureBookingDraftSchema();
+    await db.execute(
       `INSERT INTO flight_booking_drafts
        (id, offer_id, status, currency, total_amount, itinerary, passengers, contact)
        VALUES (?, ?, 'pending_contact', ?, ?, ?, ?, ?)`,
