@@ -5,7 +5,6 @@ import Link from 'next/link';
 import Typography from '@mui/material/Typography';
 import { Stack, Box } from '@mui/material';
 import dynamic from 'next/dynamic';
-import FeaturedPartners from 'src/components/_main/home/featured-partners';
 import FlightSearchSkeleton from '@/components/skeletons/home/flight-search-skeleton';
 
 const HeroSearch = dynamic(
@@ -34,7 +33,6 @@ export default function Hero({ data }) {
         </Stack>
       </Box>
       <Box id="pesquisar" sx={{ position: 'relative', px: { xs: 1, md: 3 } }}><HeroSearch /></Box>
-      <FeaturedPartners data={data} />
     </Box>
   );
 }
