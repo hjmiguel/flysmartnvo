@@ -158,6 +158,7 @@ export default function BookingDetail({ id, backUrl = '/account?tab=upcoming' })
   const [referenceBusy, setReferenceBusy] = useState(false);
   const [referenceError, setReferenceError] = useState('');
   const [copyMessage, setCopyMessage] = useState('');
+  const [visibleReference, setVisibleReference] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -214,6 +215,7 @@ export default function BookingDetail({ id, backUrl = '/account?tab=upcoming' })
   const issued = booking?.status === 'ticket_issued';
   const holdExpired = booking?.holdExpiresAt && Date.parse(booking.holdExpiresAt) <= now;
   const expired = payment && Date.parse(payment.expiresAt) <= now;
+  const showReference = Boolean(payment && visibleReference === payment.reference);
   const extensionReference = extension?.status === 'pending' && extension?.reference && Date.parse(extension.expiresAt) > now;
 
   return (
@@ -244,21 +246,20 @@ export default function BookingDetail({ id, backUrl = '/account?tab=upcoming' })
               </Typography>)}
             </Fact></Grid>
           </Grid>
-          <TripItinerary itinerary={booking.itinerary} />
-          {booking.conditions && (
-            <Stack component="section" aria-labelledby="fare-title" spacing={1.5} sx={panel}>
-              <Typography component="h2" id="fare-title" variant="h6" fontWeight={700}>Condições da tarifa</Typography>
-              {!booking.conditions.confirmed && <Typography variant="body2" color="text.secondary">Informação da oferta guardada, quando disponível.</Typography>}
-              <Stack component="dl" spacing={1.25} sx={{ m: 0 }}>
-                {booking.conditions.fare.map(({ label, description }) => <Fact key={label} title={label}>{description}</Fact>)}
-                {booking.conditions.baggage.map(({ label, description }, index) => <Fact key={index} title={`Bagagem · ${label}`}>{description}</Fact>)}
-              </Stack>
-              {booking.conditions.notes.map((note) => <Typography key={note} variant="body2" color="text.secondary">{note}</Typography>)}
-            </Stack>
-          )}
           <Stack component="section" aria-labelledby="payment-title" spacing={1.5} sx={panel}>
             <Typography component="h2" id="payment-title" variant="h6" fontWeight={700}>Estado do pagamento</Typography>
-            <Typography fontWeight={600}>{paymentLabel(booking, expired)}</Typography>
+            <Typography fontWeight={600} role="status">{paymentLabel(booking, expired)}</Typography>
+            {booking.paymentConfirmed && (
+              <Alert severity="success">
+                {issued ? 'O bilhete está disponível neste pedido.' : 'O pagamento foi recebido. O bilhete fica disponível depois da emissão.'}
+              </Alert>
+            )}
+            {expired && (
+              <Alert severity="warning">
+                O prazo desta referência terminou.
+                <Button component={Link} href="/" size="small" sx={{ ml: 1 }}>Pesquisar outro voo</Button>
+              </Alert>
+            )}
             {booking.status === 'financing_pending' && <Typography variant="body2">O pedido foi registado para análise. Consulte esta página para acompanhar a decisão.</Typography>}
             {booking.holdExpiresAt && !issued && <>
               <Typography variant="body2">{holdExpired ? 'O prazo da pré-reserva terminou.' : `Pré-reserva até ${formatLuanda(booking.holdExpiresAt)} (Luanda).`}</Typography>
@@ -270,13 +271,47 @@ export default function BookingDetail({ id, backUrl = '/account?tab=upcoming' })
             {booking.status === 'sandbox_reference_pending' && !holdExpired && (
               <Button variant="outlined" loading={referenceBusy} onClick={() => requestReference('fare')}>Actualizar referência do voo</Button>
             )}
-            {payment && !expired && <Alert severity="info">
-              <Typography fontWeight={700}>Multicaixa por referência · Teste</Typography>
-              <Typography>Entidade {payment.entity} · Referência {payment.reference}</Typography>
-              <Typography>{amount(payment.amount, 'AOA')} · Válida até {formatLuanda(payment.expiresAt)} (Luanda)</Typography>
-              <Button size="small" onClick={() => copyPayment(payment)}>Copiar dados de pagamento</Button>
-              {copyMessage && <Typography role="status">{copyMessage}</Typography>}
-            </Alert>}
+            {payment && !expired && (
+              <Stack spacing={2} sx={{ ...panel, borderColor: '#bfdbfe', bgcolor: '#eff6ff' }}>
+                <Box>
+                  <Typography component="h3" fontWeight={700}>Multicaixa por referência</Typography>
+                  <Typography variant="body2" color="text.secondary">Ambiente de teste da ProxyPay</Typography>
+                </Box>
+                <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, m: 0 }}>
+                  <Fact title="Valor a pagar"><strong>{amount(payment.amount, 'AOA')}</strong></Fact>
+                  <Fact title="Prazo de pagamento"><time dateTime={payment.expiresAt}>{formatLuanda(payment.expiresAt)} (Luanda)</time></Fact>
+                </Box>
+                <Typography variant="body2">
+                  No Multicaixa Express ou num ATM, escolha <strong>Pagamentos → Pagamento por referência</strong> e introduza a entidade, a referência e o valor.
+                  Na demo, o pagamento é simulado na ProxyPay Sandbox.
+                </Typography>
+                <Stack direction="row" flexWrap="wrap" gap={1}>
+                  <Button variant="contained" aria-expanded={showReference} aria-controls="multicaixa-reference"
+                    onClick={() => {
+                      setVisibleReference(showReference ? null : payment.reference);
+                      setCopyMessage('');
+                    }}>
+                    {showReference ? 'Ocultar referência de pagamento' : 'Ver referência de pagamento'}
+                  </Button>
+                  <Button variant="outlined" onClick={() => setRefreshKey((key) => key + 1)}>Verificar pagamento</Button>
+                </Stack>
+                <Box id="multicaixa-reference" hidden={!showReference}>
+                  {showReference && (
+                    <Stack spacing={1.5} sx={{ ...panel, bgcolor: '#fff' }}>
+                      <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, m: 0 }}>
+                        <Fact title="Entidade"><strong>{payment.entity}</strong></Fact>
+                        <Fact title="Referência"><strong>{payment.reference}</strong></Fact>
+                      </Box>
+                      <Box><Button size="small" onClick={() => copyPayment(payment)}>Copiar dados de pagamento</Button></Box>
+                      {copyMessage && <Typography role="status">{copyMessage}</Typography>}
+                    </Stack>
+                  )}
+                </Box>
+                <Typography variant="body2" color="text.secondary">
+                  Quando a ProxyPay confirmar o pagamento, o estado é actualizado nesta página.
+                </Typography>
+              </Stack>
+            )}
             {booking.canExtend && !extensionReference && extension?.status !== 'review' && <>
               <Typography component="h3" fontWeight={700}>Estender a pré-reserva até 40 horas</Typography>
               <FormControlLabel control={<Checkbox checked={acceptFee} onChange={(event) => setAcceptFee(event.target.checked)} />} label="Aceito a taxa não reembolsável de 30.000 Kz." />
@@ -291,6 +326,18 @@ export default function BookingDetail({ id, backUrl = '/account?tab=upcoming' })
             {extension?.status === 'review' && <Alert severity="warning">O pagamento da extensão está em revisão.</Alert>}
           </Stack>
           <Ticket booking={booking} />
+          <TripItinerary itinerary={booking.itinerary} />
+          {booking.conditions && (
+            <Stack component="section" aria-labelledby="fare-title" spacing={1.5} sx={panel}>
+              <Typography component="h2" id="fare-title" variant="h6" fontWeight={700}>Condições da tarifa</Typography>
+              {!booking.conditions.confirmed && <Typography variant="body2" color="text.secondary">Informação da oferta guardada, quando disponível.</Typography>}
+              <Stack component="dl" spacing={1.25} sx={{ m: 0 }}>
+                {booking.conditions.fare.map(({ label, description }) => <Fact key={label} title={label}>{description}</Fact>)}
+                {booking.conditions.baggage.map(({ label, description }, index) => <Fact key={index} title={`Bagagem · ${label}`}>{description}</Fact>)}
+              </Stack>
+              {booking.conditions.notes.map((note) => <Typography key={note} variant="body2" color="text.secondary">{note}</Typography>)}
+            </Stack>
+          )}
         </>}
       </Stack>
     </Card>
