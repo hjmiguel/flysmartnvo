@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { sessionFromToken, SESSION_COOKIE } from '@/lib/auth';
 import { ensureBookingDraftSchema } from '@/lib/db';
 import { DuffelError, duffelRequest, toFlightCard } from '@/lib/duffel';
 
@@ -11,6 +13,8 @@ function invalid(message) {
 
 export async function POST(request) {
   try {
+    const session = sessionFromToken((await cookies()).get(SESSION_COOKIE)?.value);
+    if (!session?.sub) return NextResponse.json({ error: 'Inicie sessão para continuar a reserva.' }, { status: 401 });
     const body = await request.json();
     const offerId = String(body?.offerId || '');
     const contact = body?.contact || {};

@@ -10,16 +10,12 @@ import {
   Link,
   Typography,
   Stack,
-  Tooltip,
   Checkbox,
   TextField,
   IconButton,
   InputAdornment,
   FormControlLabel,
-  Alert,
-  AlertTitle,
   Button,
-  Box,
 } from '@mui/material';
 import {
   MdOutlineVisibility,
@@ -30,8 +26,6 @@ import { IoMdMail } from 'react-icons/io';
 import { toast } from 'react-hot-toast';
 import { useDispatch } from 'react-redux';
 import { setLogin } from '@/lib/redux/slices/user';
-import { _users } from 'src/_mock/users';
-import { FaRegCopy } from 'react-icons/fa6';
 
 export default function LoginForm() {
   const router = useRouter();
@@ -41,37 +35,18 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = (values) => {
+  const handleLogin = async (values) => {
     setLoading(true);
-
-    setTimeout(() => {
-      setLoading(false);
-
-      const { email } = values;
-      const matchedUser = _users.data.find(
-        (u) => String(u.email).toLowerCase() === String(email).toLowerCase()
-      );
-
-      if (!matchedUser) {
-        toast.error('Invalid credentials!');
-        return;
-      }
-
-      const userToStore = {
-        ...matchedUser,
-        fullName: `${matchedUser.firstName} ${matchedUser.lastName}`,
-        avatarUrl: matchedUser.cover?.url || null,
-      };
-
-      localStorage.setItem('user', JSON.stringify(userToStore));
-      dispatch(setLogin(userToStore));
-
-      toast.success(`Logged in successfully as ${matchedUser.role}!`);
-
-      setTimeout(() => {
-        router.push(safeRedirect(redirect));
-      }, 1000);
-    }, 1000);
+    try {
+      const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Não foi possível iniciar sessão.');
+      dispatch(setLogin(result.user));
+      toast.success('Sessão iniciada com sucesso.');
+      router.push(safeRedirect(redirect));
+    } catch (error) {
+      toast.error(error.message || 'Não foi possível iniciar sessão.');
+    } finally { setLoading(false); }
   };
 
   const LoginSchema = Yup.object().shape({
@@ -99,76 +74,10 @@ export default function LoginForm() {
     values,
     handleSubmit,
     getFieldProps,
-    setFieldValue,
   } = formik;
 
   return (
     <>
-      <Box mb={3}>
-        <Alert
-          sx={{ mt: 1, alignItems: 'center' }}
-          icon={false}
-          severity="primary"
-          variant="filled"
-        >
-          <AlertTitle
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.5,
-            }}
-          >
-            Admin{' '}
-            <Tooltip title="Copy" arrow>
-              <IconButton
-                size="small"
-                color="inherit"
-                aria-label="copy-admin"
-                onClick={() => {
-                  setFieldValue('email', 'admin@reactflights.com');
-                  setFieldValue('password', 'test1234');
-                }}
-              >
-                <FaRegCopy />
-              </IconButton>
-            </Tooltip>
-          </AlertTitle>
-          <b>Email:</b> admin@reactflights.com | <b>Password:</b> test1234
-        </Alert>
-      </Box>
-
-      <Box mb={3}>
-        <Alert
-          sx={{ mt: 1, alignItems: 'center' }}
-          icon={false}
-          severity="secondary"
-          variant="filled"
-        >
-          <AlertTitle
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.5,
-            }}
-          >
-            User{' '}
-            <Tooltip title="Copy" arrow>
-              <IconButton
-                size="small"
-                color="inherit"
-                aria-label="copy-admin"
-                onClick={() => {
-                  setFieldValue('email', 'user@reactflights.com');
-                  setFieldValue('password', 'test1234');
-                }}
-              >
-                <FaRegCopy />
-              </IconButton>
-            </Tooltip>
-          </AlertTitle>
-          <b>Email:</b> user@reactflights.com | <b>Password:</b> test1234
-        </Alert>
-      </Box>
 
       <FormikProvider value={formik}>
         <Form autoComplete="off" noValidate onSubmit={handleSubmit}>

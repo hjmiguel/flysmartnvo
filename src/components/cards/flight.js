@@ -472,7 +472,7 @@ export default function FlightCard({ ...props }) {
               variant="contained"
               color="primary"
               endIcon={<MdOutlineAirplaneTicket />}
-              onClick={() => {
+              onClick={async () => {
                 const selectedFlight = {
                   ...flight[0][0],
                   itinerary: flight,
@@ -487,6 +487,11 @@ export default function FlightCard({ ...props }) {
                     backUrl: pathname,
                   })
                 );
+                const response = await fetch('/api/auth/session');
+                if (!response.ok) {
+                  router.push(`/auth/login?redirect=${encodeURIComponent('/flights/booking')}`);
+                  return;
+                }
                 router.push('/flights/booking');
               }}
             >

@@ -29,9 +29,12 @@ import { IoMdMale, IoMdFemale, IoMdMail } from 'react-icons/io';
 import { IoPerson } from 'react-icons/io5';
 import { FaTransgender } from 'react-icons/fa6';
 import { isValidPhoneNumber } from 'react-phone-number-input';
+import { useDispatch } from 'react-redux';
+import { setLogin } from '@/lib/redux/slices/user';
 
 export default function RegisterForm() {
   const router = useRouter();
+  const dispatch = useDispatch();
   const searchParam = useSearchParams();
   const redirect = searchParam.get('redirect');
   const [loading, setLoading] = useState(false);
@@ -75,11 +78,15 @@ export default function RegisterForm() {
     validationSchema: RegisterSchema,
     onSubmit: async (values) => {
       setLoading(true);
-      setTimeout(() => {
-        alert(`Welcome ${values.firstName}! Registration successful.`);
-        setLoading(false);
+      try {
+        const response = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Não foi possível criar a conta.');
+        dispatch(setLogin(result.user));
         router.push(safeRedirect(redirect));
-      }, 1200);
+      } catch (error) {
+        alert(error.message || 'Não foi possível criar a conta.');
+      } finally { setLoading(false); }
     },
   });
 

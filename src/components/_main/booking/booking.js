@@ -40,6 +40,7 @@ const Booking = () => {
   const [loading, setLoading] = React.useState(false);
   const [bookingReference, setBookingReference] = React.useState('');
   const [submitError, setSubmitError] = React.useState('');
+  const [account, setAccount] = React.useState(null);
 
   React.useEffect(() => {
     setCurrentBooking(bookingData);
@@ -173,6 +174,31 @@ const Booking = () => {
 
   const { handleSubmit } = formikRest;
 
+  React.useEffect(() => {
+    let active = true;
+    fetch('/api/auth/session')
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (active && result?.user) setAccount(result.user);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  React.useEffect(() => {
+    if (!account) return;
+    const values = formikRest.values;
+    if (!values.firstName) setFieldValue('firstName', account.firstName);
+    if (!values.lastName) setFieldValue('lastName', account.lastName);
+    if (!values.email) setFieldValue('email', account.email);
+    if (!values.phone && account.phone) setFieldValue('phone', account.phone);
+    if (values.travelers?.[0]) {
+      if (!values.travelers[0].name?.firstName) setFieldValue('travelers[0].name.firstName', account.firstName);
+      if (!values.travelers[0].name?.lastName) setFieldValue('travelers[0].name.lastName', account.lastName);
+      if (!values.travelers[0].gender && account.gender) setFieldValue('travelers[0].gender', account.gender);
+    }
+  }, [account, formikRest.values, setFieldValue]);
+
   // const { data: paymentGateways, isLoading: paymentLoading } = useQuery(
   //   ["get-payment-gateways"],
   //   () => api.paymentMethods(),
@@ -209,6 +235,7 @@ const Booking = () => {
         >
           {revalidation.loading ? <Grid size={12}><Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={18} /> A revalidar preço e disponibilidade da oferta…</Stack></Grid> : null}
           {revalidation.error ? <Grid size={12}><Alert severity="warning">{revalidation.error} Volte aos resultados para escolher outra oferta.</Alert></Grid> : null}
+          {account ? <Grid size={12}><Alert severity="info">Os dados de contacto da sua conta foram preenchidos. Complete apenas os dados em falta para cada viajante.</Alert></Grid> : null}
           {submitError ? <Grid size={12}><Alert severity="error">{submitError}</Alert></Grid> : null}
           {bookingReference ? <Grid size={12}><Alert severity="success">Pedido de reserva criado com a referência {bookingReference}. Um agente confirmará o pagamento e a emissão antes de qualquer cobrança.</Alert></Grid> : null}
           <Grid size={{ xs: 12, md: 8 }}>
